@@ -200,6 +200,12 @@ def test_saved_values_persist_and_reach_the_next_call(tmp_path, todo, monkeypatc
         "turn_wait_ms": None, "cue_after_ms": None, "unheard_timeout_ms": None,
         "timing_defaults": {"turn_wait_ms": 2000, "unheard_timeout_ms": 3000, "cue_after_ms": 1500},
         "timing_ranges": {"turn_wait_ms": [500, 3000], "cue_after_ms": [500, 5000], "unheard_timeout_ms": [2000, 5000]},
+        "eluvix_url": None,
+        "eluvix_key_set": False,
+        "eluvix_env_set": False,
+        "eluvix_tier": "auto",
+        "eluvix_tiers": ["auto", "eluvix/fast-local", "eluvix/code-specialist", "eluvix/heavy-reasoning", "eluvix/frontier-verified"],
+        "eluvix_memory_on": True,
     }
     response = save(
         client,

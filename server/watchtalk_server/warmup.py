@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 from loguru import logger
 
-from watchtalk_server.config import AGENT_SERVICE, ConfigError, Profile
+from watchtalk_server.config import AGENT_SERVICES, ELUVIX_AGENT_SERVICE, ConfigError, Profile
 from watchtalk_server.tool_settings import ToolSettings
 
 # Two turns with different words: Ollama's MLX cache keeps a prompt only up to
@@ -36,7 +36,7 @@ def warm_up(profile: Profile, tool_settings: ToolSettings | None = None):
     llm = profile.section("llm")
     if llm.get("service") == "ollama":
         _ollama(profile.name, llm)
-    elif llm.get("service") == AGENT_SERVICE:
+    elif llm.get("service") in AGENT_SERVICES:
         _ollama_agent(profile, tool_settings or ToolSettings())
 
 
@@ -82,7 +82,16 @@ def _ollama_agent(profile: Profile, tool_settings: ToolSettings):
     """Loads the agent's model with the same `ChatOllama` arguments, prompt and tools its sessions use."""
     from watchtalk_server.pipelines import agent_model
 
-    model = agent_model(profile)
+    model = agent_model(profile, tool_settings=tool_settings)
+    service_name = profile.section("llm").get("service")
+    if service_name == ELUVIX_AGENT_SERVICE:
+        logger.info(f"Profile {profile.name}: probing Eluvix Switchyard ({model.model})")
+        try:
+            prime_agent(profile, tool_settings)
+        except Exception as e:  # noqa: BLE001 - non-fatal warning if gateway starts later
+            logger.warning(f"Profile {profile.name}: Eluvix warm-up skipped ({type(e).__name__})")
+        return
+
     logger.info(f"Profile {profile.name}: loading Ollama model {model.model} for the agent")
     try:
         prime_agent(profile, tool_settings)
@@ -112,7 +121,9 @@ def prime_agent(profile: Profile, tool_settings: ToolSettings, system_prompt: st
         tools = agent_tools(profile, tool_settings)
         hints = hints_for(tools)
     prompt = SystemMessage(agent_prompt(system_prompt or profile.system_prompt, tools, hints))
-    warm = agent_model(profile).model_copy(update={"num_predict": 1}).bind_tools(tools)
+    model = agent_model(profile, tool_settings=tool_settings)
+    limit_field = "max_tokens" if hasattr(model, "max_tokens") and not hasattr(model, "num_predict") else "num_predict"
+    warm = model.model_copy(update={limit_field: 1}).bind_tools(tools)
     for text in WARM_UP_TURNS:
         warm.invoke([prompt, HumanMessage(text)])
 
@@ -138,7 +149,7 @@ class CallPrimer:
     @classmethod
     def for_profile(cls, profile: Profile, settings: Callable[[], ToolSettings]) -> "CallPrimer":
         """Primes only a profile whose calls run the agent; others have nothing to prime."""
-        agent = profile.section("llm").get("service") == AGENT_SERVICE
+        agent = profile.section("llm").get("service") in AGENT_SERVICES
         return cls((lambda snapshot: prime_agent(profile, snapshot)) if agent else None, settings)
 
     def connected(self) -> asyncio.Task | None:

@@ -110,6 +110,7 @@ sealed interface ClientMessage {
         val voicemailId: String? = null,
         val acknowledged: Boolean = false,
         val openingPlayed: Boolean = false,
+        val tier: String? = null,
     ) : ClientMessage {
         override fun encoded(): String {
             val body = SessionStartEnvelope(
@@ -125,6 +126,7 @@ sealed interface ClientMessage {
                     voicemailId = voicemailId,
                     acknowledged = if (acknowledged) true else null,
                     openingPlayed = if (openingPlayed) true else null,
+                    tier = tier,
                 ),
                 resume = resume,
             )
@@ -162,6 +164,7 @@ private data class SessionStartOptions(
     @SerialName("voicemail_id") val voicemailId: String? = null,
     val acknowledged: Boolean? = null,
     @SerialName("opening_played") val openingPlayed: Boolean? = null,
+    val tier: String? = null,
 )
 
 @Serializable
@@ -196,6 +199,13 @@ sealed interface ServerMessage {
     data class AgentSpeakingStopped(val reason: String) : ServerMessage
     data object PlaybackClear : ServerMessage
     data class Transcript(val role: String, val text: String, val isFinal: Boolean) : ServerMessage
+    data class AgentRoute(
+        val upstream: String,
+        val model: String,
+        val tier: String,
+        val local: Boolean,
+        val costUsd: Double,
+    ) : ServerMessage
     data class SessionEnd(val reason: EndReason) : ServerMessage
     data class ErrorMessage(val code: String, val message: String, val fatal: Boolean) : ServerMessage
     data class Unknown(val type: String) : ServerMessage
@@ -281,6 +291,16 @@ sealed interface ServerMessage {
                     val body = decodeBody<TranscriptBody>(root, type)
                     Transcript(role = body.role, text = body.text, isFinal = body.final)
                 }
+                "agent.route" -> {
+                    val body = decodeBody<AgentRouteBody>(root, type)
+                    AgentRoute(
+                        upstream = body.upstream,
+                        model = body.model,
+                        tier = body.tier,
+                        local = body.local,
+                        costUsd = body.costUsd,
+                    )
+                }
                 "session.end" -> SessionEnd(EndReason.fromWire(decodeBody<ReasonBody>(root, type).reason))
                 "error" -> {
                     val body = decodeBody<ErrorBody>(root, type)
@@ -317,6 +337,15 @@ private data class TranscriptBody(
     val role: String,
     val text: String,
     val final: Boolean,
+)
+
+@Serializable
+private data class AgentRouteBody(
+    val upstream: String,
+    val model: String = "",
+    val tier: String = "auto",
+    val local: Boolean = true,
+    @SerialName("cost_usd") val costUsd: Double = 0.0,
 )
 
 @Serializable

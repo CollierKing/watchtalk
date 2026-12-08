@@ -186,6 +186,26 @@ export interface SettingsData {
   unheard_timeout_ms: number | null;
   timing_defaults: Partial<Record<TimingField, number>>;
   timing_ranges: Record<TimingField, [number, number]>;
+  eluvix_url: string | null;
+  eluvix_key_set: boolean;
+  eluvix_env_set: boolean;
+  eluvix_tier: string;
+  eluvix_tiers: string[];
+  eluvix_memory_on: boolean;
+}
+
+export interface EluvixStatusData {
+  configured: boolean;
+  reachable: boolean;
+  url: string;
+  tier: string;
+  memory_on: boolean;
+  model_count: number;
+  chosen_upstream: string | null;
+  chosen_model: string | null;
+  local_zero_cost: boolean | null;
+  memory_provider: string | null;
+  error: string | null;
 }
 
 export type TimingField = "turn_wait_ms" | "cue_after_ms" | "unheard_timeout_ms";
@@ -280,6 +300,11 @@ export interface SettingsForm {
   chores_cadence_range: string;
   /** Call timing in seconds, as typed; empty for the default. */
   timing: Record<TimingField, string>;
+  eluvix_url: string;
+  eluvix_api_key: string;
+  clear_eluvix_api_key: boolean;
+  eluvix_tier: string;
+  eluvix_memory_on: boolean;
 }
 
 /** What the page saves: the form, with the timing in whole milliseconds (null: the default). */
@@ -341,4 +366,5 @@ export const api = {
   saveCheckIns: (calls: ScheduledCall[]) =>
     request<CheckInsData>("/check-ins", { method: "PUT", body: JSON.stringify({ version: 2, calls }) }),
   ringCheckIn: (callId: string) => request<CheckInsData>(`/check-ins/${encodeURIComponent(callId)}/ring`, { method: "POST" }),
+  eluvixStatus: () => request<EluvixStatusData>("/eluvix/status"),
 };

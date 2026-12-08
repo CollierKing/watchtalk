@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
@@ -37,6 +38,7 @@ import androidx.wear.compose.material.CompactButton
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import com.watchtalk.wear.protocol.ServerMessage
 import com.watchtalk.wear.session.CallFailure
 import com.watchtalk.wear.session.ServerStatusController
 import com.watchtalk.wear.session.SessionController
@@ -44,6 +46,7 @@ import com.watchtalk.wear.session.SessionController
 private val WatchGreen = Color(0xFF34C759)
 private val WatchRed = Color(0xFFFF3B30)
 private val WatchOrange = Color(0xFFFF9500)
+private val WatchCyan = Color(0xFF5AC8FA)
 private val WatchSubtle = Color(0xFF8E8E93)
 
 @Composable
@@ -51,6 +54,7 @@ fun CallScreen(
     phase: SessionController.Phase,
     isMuted: Boolean,
     transcript: String?,
+    routeInfo: ServerMessage.AgentRoute? = null,
     voicemailCount: Int,
     serverStatus: ServerStatusController.Status,
     onStart: () -> Unit,
@@ -133,6 +137,7 @@ fun CallScreen(
                         activity = phase.activity,
                         isMuted = isMuted,
                         transcript = transcript,
+                        routeInfo = routeInfo,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -276,11 +281,15 @@ private fun ActiveCallStatus(
     activity: SessionController.Activity,
     isMuted: Boolean,
     transcript: String?,
+    routeInfo: ServerMessage.AgentRoute?,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (routeInfo != null) {
+            RouteBadge(routeInfo = routeInfo)
+        }
         when (activity) {
             SessionController.Activity.RECONNECTING -> {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
@@ -335,6 +344,31 @@ private fun ActiveCallStatus(
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun RouteBadge(routeInfo: ServerMessage.AgentRoute) {
+    val accent = if (routeInfo.local) WatchGreen else WatchCyan
+    val label = if (routeInfo.local) {
+        "Local · $0.00"
+    } else {
+        "Cloud · ${routeInfo.model.ifBlank { routeInfo.upstream }}"
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(accent.copy(alpha = 0.16f))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = label,
+            color = accent,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

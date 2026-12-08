@@ -27,7 +27,7 @@ from pipecat.transports.websocket.fastapi import (
 from starlette.websockets import WebSocketState
 
 from watchtalk_server import protocol
-from watchtalk_server.frames import AgentEventFrame, ModelCallFrame
+from watchtalk_server.frames import AgentEventFrame, ModelCallFrame, RouteInfoFrame
 from watchtalk_server.smart_turn import turn_event
 from watchtalk_server.serializer import WatchTalkSerializer
 
@@ -136,6 +136,8 @@ class WatchTalkOutputTransport(FastAPIWebsocketOutputTransport):
             self._session.metrics.mark(frame.event)
         elif isinstance(frame, ModelCallFrame):
             self._session.metrics.model_call(frame.stats)
+        elif isinstance(frame, RouteInfoFrame):
+            await self._session.on_agent_route(frame)
         elif isinstance(frame, MetricsFrame):
             # Smart Turn's end-of-turn decisions; other metrics go to the latency observer.
             for data in frame.data:

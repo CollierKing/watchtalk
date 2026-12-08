@@ -20,6 +20,8 @@ from watchtalk_server import codec, protocol
 from watchtalk_server.acknowledgment import Acknowledgments, SpeakAcknowledgmentFrame
 from watchtalk_server.check_ins import CHECK_IN_NOTE
 from watchtalk_server.config import Settings
+from watchtalk_server.eluvix import ELUVIX_TIERS
+from watchtalk_server.frames import RouteInfoFrame
 from watchtalk_server.metrics import SessionMetrics, ingress_route, summary_line
 from watchtalk_server.openings import Openings, ring_key, voicemail_key
 from watchtalk_server.pipelines import BuiltPipeline, Opening, build_pipeline, call_timing, opening_frames, voice_frames
@@ -154,6 +156,7 @@ class WireSession:
         # a Watch call's words and steps go into a chat thread.
         self._call_threads = call_threads
         self.call_log: "CallLog | None" = None
+        self.tier_override: str | None = None
 
     @property
     def closed(self) -> bool:
@@ -184,6 +187,7 @@ class WireSession:
             await self._open_call_log(ring)
             self.watch_acknowledged = start.acknowledged
             self.watch_played_opening = start.opening_played and self.opening is not None
+            self.tier_override = start.tier if start.tier in ELUVIX_TIERS else None
             self.state = "starting"
             await self._run_pipeline()
         except Exception:
@@ -312,6 +316,7 @@ class WireSession:
         built = build_pipeline(
             self.profile, self._transport, os.environ, self.voice, traces, snapshot, greet and not prepared,
             recorder=self._recorder, opening=self.opening, cue_clip=self._cue_clip, call_log=self.call_log,
+            session_id=self.session_id, tier_override=self.tier_override,
         )
         # Section 8.4: Pipecat's service metrics feed the latency
         # observer, which names each part of a reply's wait.
@@ -843,6 +848,12 @@ class WireSession:
     def on_agent_text(self, text: str):
         if self.transcripts and text:
             self._agent_text.append(text)
+
+    async def on_agent_route(self, frame: RouteInfoFrame):
+        if self.state == "ready":
+            await self._send(
+                [protocol.agent_route(frame.upstream, frame.model, frame.tier, frame.local, frame.cost_usd)]
+            )
 
     async def _flush_agent_text(self):
         if self._agent_text:

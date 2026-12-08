@@ -253,7 +253,10 @@ for screenshots or video of the app in the watchOS Simulator. Runs go to
 ## Server
 
 The Pipecat server is in [`server/`](server/README.md): setup, provider
-profiles, the WAV test client, and how the Watch reaches it over `wss://`.
+profiles (including local MLX/Ollama and the sovereign
+[Eluvix](server/README.md#eluvix-profile) Switchyard gateway), the WAV test
+client, and how Watch clients reach it over `wss://`. See
+[`wearos/`](wearos/README.md) for the standalone Wear OS client.
 
 ```sh
 cd server && uv sync --frozen && cp .env.example .env && uv run watchtalk-server

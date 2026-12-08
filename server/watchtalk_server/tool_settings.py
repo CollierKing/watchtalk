@@ -28,6 +28,25 @@ from loguru import logger
 
 from watchtalk_server.sheets import SPREADSHEET_ID, parse_range
 
+ELUVIX_TIERS: tuple[str, ...] = (
+    "auto",
+    "eluvix/fast-local",
+    "eluvix/code-specialist",
+    "eluvix/heavy-reasoning",
+    "eluvix/frontier-verified",
+)
+_LOCALHOST_RE = re.compile(r"^(https?://)localhost(?=(?::\d+)?(?:/|$))", re.IGNORECASE)
+
+
+def normalize_eluvix_url(raw: str) -> str:
+    """Normalizes an Eluvix base URL, stripping trailing `/api/v1` or `/v1` and avoiding `localhost:3588` 301s."""
+    url = raw.strip().rstrip("/")
+    for suffix in ("/api/v1", "/v1"):
+        if url.lower().endswith(suffix):
+            url = url[: -len(suffix)].rstrip("/")
+            break
+    return _LOCALHOST_RE.sub(r"\g<1>127.0.0.1", url)
+
 # MARK: - Constants
 
 MAX_TOKEN_LENGTH = 512
@@ -99,6 +118,11 @@ class ToolSettings:
     turn_wait_ms: int | None = None
     cue_after_ms: int | None = None
     unheard_timeout_ms: int | None = None
+    # Eluvix Sovereign AI OS gateway (URL, API key, Switchyard tier, and episodic memory sync).
+    eluvix_url: str | None = None
+    eluvix_api_key: str | None = None
+    eluvix_tier: str | None = None
+    eluvix_memory_on: bool = True
 
     def zone(self) -> ZoneInfo | None:
         return ZoneInfo(self.time_zone) if self.time_zone else None
@@ -212,6 +236,16 @@ class ToolSettingsStore:
         if settings.unheard_timeout < settings.turn_wait:
             # Else it would end unfinished turns before the end-of-turn wait does.
             raise SettingsError("The no-transcript timeout must be at least the end-of-turn wait.")
+        e_url = settings.eluvix_url
+        if e_url is not None and (len(e_url) > MAX_URL_LENGTH or not URL_PATTERN.fullmatch(e_url)):
+            raise SettingsError("The Eluvix URL must be an http:// or https:// URL.")
+        e_key = settings.eluvix_api_key
+        if e_key is not None and (len(e_key) > MAX_TOKEN_LENGTH or not re.fullmatch(r"\S+", e_key)):
+            raise SettingsError(f"The Eluvix API key must be one word of at most {MAX_TOKEN_LENGTH} characters.")
+        if settings.eluvix_tier is not None and settings.eluvix_tier not in ELUVIX_TIERS:
+            raise SettingsError("Unknown Eluvix routing tier.")
+        if type(settings.eluvix_memory_on) is not bool:
+            raise SettingsError("The Eluvix memory switch must be on or off.")
         return settings
 
     # MARK: Saving
@@ -235,6 +269,8 @@ class ToolSettingsStore:
             return True
 
     def _save(self, settings: ToolSettings) -> list[str]:
+        if settings.eluvix_url is not None:
+            settings = replace(settings, eluvix_url=normalize_eluvix_url(settings.eluvix_url))
         self.check(settings)
         changed = [k for k, v in asdict(settings).items() if asdict(self.current)[k] != v]
         if not changed:
@@ -279,13 +315,15 @@ class ToolSettingsStore:
                 if type(value) is not int:
                     logger.warning(f"{self.path.name}: {name} is invalid; ignoring it")
                     continue
-            elif name in ("record_calls", "acknowledgment_on"):
+            elif name in ("record_calls", "acknowledgment_on", "eluvix_memory_on"):
                 if type(value) is not type(getattr(settings, name)):
                     logger.warning(f"{self.path.name}: {name} is invalid; ignoring it")
                     continue
             elif not isinstance(value, str):
                 logger.warning(f"{self.path.name}: {name} is invalid; ignoring it")
                 continue
+            if name == "eluvix_url":
+                value = normalize_eluvix_url(value)
             try:
                 settings = self.check(replace(settings, **{name: value}))
             except SettingsError:

@@ -18,10 +18,18 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 @Serializable
+data class EluvixCapabilities(
+    val enabled: Boolean = false,
+    val tier: String = "auto",
+    val tiers: List<String> = emptyList(),
+)
+
+@Serializable
 data class VoiceList(
     val voices: List<VoiceOption>,
     val voice: String? = null,
     val samples: Boolean = false,
+    val eluvix: EluvixCapabilities? = null,
 ) {
     val catalog: VoiceCatalog?
         get() = if (voices.isEmpty()) null else VoiceCatalog(voices, voice ?: voices.first().id)

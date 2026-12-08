@@ -2,6 +2,7 @@ package com.watchtalk.wear.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.watchtalk.wear.network.EluvixCapabilities
 import com.watchtalk.wear.protocol.VoiceCatalog
 import com.watchtalk.wear.protocol.VoiceOption
 import java.security.MessageDigest
@@ -193,6 +194,12 @@ class VoiceSettings(
     private val _catalog = MutableStateFlow(loadCatalog())
     val catalog: StateFlow<VoiceCatalog?> = _catalog.asStateFlow()
 
+    private val _selectedTier = MutableStateFlow(prefs.getString(KEY_ELUVIX_TIER))
+    val selectedTier: StateFlow<String?> = _selectedTier.asStateFlow()
+
+    private val _eluvixCapabilities = MutableStateFlow(loadEluvix())
+    val eluvixCapabilities: StateFlow<EluvixCapabilities?> = _eluvixCapabilities.asStateFlow()
+
     val selectedOption: VoiceOption?
         get() {
             val id = _selectedVoiceId.value ?: return null
@@ -203,6 +210,21 @@ class VoiceSettings(
     fun selectVoice(voiceId: String?) {
         _selectedVoiceId.value = voiceId
         prefs.putString(KEY_VOICE_ID, voiceId)
+    }
+
+    fun selectTier(tier: String?) {
+        val cleaned = tier?.trim()?.ifEmpty { null }
+        _selectedTier.value = cleaned
+        prefs.putString(KEY_ELUVIX_TIER, cleaned)
+    }
+
+    fun updateEluvix(caps: EluvixCapabilities?) {
+        _eluvixCapabilities.value = caps
+        if (caps == null) {
+            prefs.putString(KEY_ELUVIX_CAPS, null)
+        } else {
+            prefs.putString(KEY_ELUVIX_CAPS, json.encodeToString(caps))
+        }
     }
 
     fun updateCatalog(newCatalog: VoiceCatalog?) {
@@ -230,9 +252,37 @@ class VoiceSettings(
         }
     }
 
+    private fun loadEluvix(): EluvixCapabilities? {
+        val raw = prefs.getString(KEY_ELUVIX_CAPS) ?: return null
+        return try {
+            json.decodeFromString<EluvixCapabilities>(raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     companion object {
         private const val KEY_VOICE_ID = "voice.selectedId"
         private const val KEY_CATALOG_VOICES = "voice.catalogVoices"
         private const val KEY_CATALOG_CURRENT = "voice.catalogCurrent"
+        private const val KEY_ELUVIX_TIER = "eluvix.selectedTier"
+        private const val KEY_ELUVIX_CAPS = "eluvix.capabilities"
+
+        val DEFAULT_TIERS = listOf(
+            "auto",
+            "eluvix/fast-local",
+            "eluvix/code-specialist",
+            "eluvix/heavy-reasoning",
+            "eluvix/frontier-verified",
+        )
+
+        fun tierDisplayName(tier: String): String = when (tier) {
+            "auto" -> "Auto ($0 Local)"
+            "eluvix/fast-local" -> "Fast Local"
+            "eluvix/code-specialist" -> "Code Specialist"
+            "eluvix/heavy-reasoning" -> "Heavy Reasoning"
+            "eluvix/frontier-verified" -> "Frontier Verified"
+            else -> tier
+        }
     }
 }

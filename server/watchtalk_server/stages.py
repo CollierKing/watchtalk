@@ -53,7 +53,7 @@ OLLAMA_DURATIONS = {"load_duration": "load_ms", "prompt_eval_duration": "prompt_
 # Per-turn values from the agent's model calls, in report order.
 AGENT_VALUES = (
     "llm_ttft_ms", "model_calls", "model_ms", "tool_ms", "input_tokens", "output_tokens",
-    "load_ms", "prompt_eval_ms", "eval_ms", "tokens_per_s",
+    "load_ms", "prompt_eval_ms", "eval_ms", "tokens_per_s", "cost_usd", "kv_hit_ratio",
 )
 
 
@@ -76,6 +76,10 @@ def model_call_stats(
         value = (usage or {}).get(key)
         if isinstance(value, int) and not isinstance(value, bool):
             stats[key] = value
+    for resp_key, stat_key in (("cost_usd", "cost_usd"), ("kv_radix_hit_ratio", "kv_hit_ratio")):
+        value = (response or {}).get(resp_key)
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            stats[stat_key] = float(value)
     return stats
 
 
@@ -152,9 +156,12 @@ def turn_values(record: Mapping[str, Any], part_keys: Iterable[str] = ()) -> dic
             values["llm_ttft_ms"] = calls[0]["ttft_ms"]
         values["model_calls"] = len(calls)
         values["model_ms"] = sum(c.get("call_ms", 0) for c in calls)
-        for key in ("input_tokens", "output_tokens", "load_ms", "prompt_eval_ms", "eval_ms"):
+        for key in ("input_tokens", "output_tokens", "load_ms", "prompt_eval_ms", "eval_ms", "cost_usd"):
             if any(key in c for c in calls):
                 values[key] = sum(c.get(key, 0) for c in calls)
+        kv_ratios = [c["kv_hit_ratio"] for c in calls if "kv_hit_ratio" in c]
+        if kv_ratios:
+            values["kv_hit_ratio"] = kv_ratios[-1]
         if values.get("eval_ms") and "output_tokens" in values:
             values["tokens_per_s"] = round(values["output_tokens"] / values["eval_ms"] * 1000, 1)
     if calls or record.get("tool_ms"):

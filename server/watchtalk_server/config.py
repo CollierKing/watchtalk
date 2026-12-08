@@ -26,6 +26,8 @@ MAX_VOICES = 40
 MAX_VOICE_FIELD_LENGTH = 64
 # Section 8.5: the `[llm]` service that runs the agent, and its limits.
 AGENT_SERVICE = "ollama-agent"
+ELUVIX_AGENT_SERVICE = "eluvix-agent"
+AGENT_SERVICES = (AGENT_SERVICE, ELUVIX_AGENT_SERVICE)
 DEFAULT_TOOL_TIMEOUT_SECONDS = 10
 MAX_TOOL_TIMEOUT_SECONDS = 60
 DEFAULT_MAX_MODEL_CALLS = 4
@@ -162,8 +164,8 @@ def _parse_voices(name: str, data: dict[str, Any]) -> tuple[list[Voice], str | N
 
 
 def _check_agent(name: str, kind: str, llm: Any):
-    """`[llm] service = "ollama-agent"` (section 8.5): known tools, sane limits, a model."""
-    if not isinstance(llm, dict) or llm.get("service") != AGENT_SERVICE:
+    """`[llm] service = "ollama-agent" | "eluvix-agent"` (section 8.5): known tools, sane limits, a model."""
+    if not isinstance(llm, dict) or llm.get("service") not in AGENT_SERVICES:
         return
     if kind != "pipeline":
         raise ConfigError(f"Profile {name}: the agent needs kind = \"pipeline\"")
@@ -231,7 +233,7 @@ class Settings:
     @property
     def profile_tools(self) -> list[str]:
         llm = self.profile.section("llm")
-        return list(llm.get("tools", [])) if llm.get("service") == AGENT_SERVICE else []
+        return list(llm.get("tools", [])) if llm.get("service") in AGENT_SERVICES else []
 
 
 def _optional_path(env: dict[str, str], key: str) -> Path | None:

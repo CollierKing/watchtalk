@@ -19,6 +19,7 @@ and its reply is saved. One turn runs at a time.
 
 import asyncio
 import json
+import os
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -45,7 +46,8 @@ from watchtalk_server.agent import (
     tool_exchange,
 )
 from watchtalk_server.chat_store import ChatStore, Step, Thread, iso
-from watchtalk_server.config import AGENT_SERVICE, SERVER_ROOT, Profile
+from watchtalk_server.config import AGENT_SERVICES, SERVER_ROOT, Profile
+from watchtalk_server.eluvix import resolve_eluvix, sync_thread_summary_to_eluvix
 from watchtalk_server.stages import model_call_stats
 from watchtalk_server.tool_settings import ToolSettings, ToolSettingsStore
 from watchtalk_server.toolkit import AgentContext, structured
@@ -134,7 +136,7 @@ def profile_parts(profile: Profile) -> Callable[[ToolSettings], AgentParts]:
     def parts(settings: ToolSettings) -> AgentParts:
         tools = agent_tools(profile, settings)
         return AgentParts(
-            model=agent_model(profile),
+            model=agent_model(profile, tool_settings=settings),
             tools=tools,
             hints=hints_for(tools),
             read_only=READ_ONLY,
@@ -146,7 +148,7 @@ def profile_parts(profile: Profile) -> Callable[[ToolSettings], AgentParts]:
 
 
 def chat_available(profile: Profile) -> bool:
-    return profile.kind == "pipeline" and profile.section("llm").get("service") == AGENT_SERVICE
+    return profile.kind == "pipeline" and profile.section("llm").get("service") in AGENT_SERVICES
 
 
 # MARK: - TurnRun
@@ -267,7 +269,7 @@ def turn_stats(steps: list[Step], total_ms: int, first_text_ms: int | None) -> d
         stats["first_text_ms"] = first_text_ms
     if calls and "ttft_ms" in calls[0]:
         stats["ttft_ms"] = calls[0]["ttft_ms"]
-    for key in ("input_tokens", "output_tokens", "eval_ms", "prompt_eval_ms", "load_ms"):
+    for key in ("input_tokens", "output_tokens", "eval_ms", "prompt_eval_ms", "load_ms", "cost_usd"):
         values = [c[key] for c in calls if key in c]
         if values:
             stats[key] = sum(values)
@@ -574,6 +576,11 @@ class Chat:
             await asyncio.to_thread(self.store.summary_failed, thread.id)
             return False
         await asyncio.to_thread(self.store.save_summary, thread.id, answer.title.strip(), answer.summary.strip())
+        eluvix = resolve_eluvix(os.environ, self._settings.current)
+        if eluvix.configured and eluvix.memory_on:
+            await sync_thread_summary_to_eluvix(
+                eluvix, thread.id, thread.origin, answer.title.strip(), answer.summary.strip()
+            )
         return True
 
     # MARK: Contents

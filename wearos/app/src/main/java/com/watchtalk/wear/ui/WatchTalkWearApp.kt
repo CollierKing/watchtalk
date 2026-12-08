@@ -37,6 +37,7 @@ fun WatchTalkWearApp(container: AppContainer) {
         val phase by container.session.phase.collectAsState()
         val isMuted by container.session.isMuted.collectAsState()
         val transcript by container.session.transcript.collectAsState()
+        val routeInfo by container.session.routeInfo.collectAsState()
         val voicemails by container.voicemails.voicemails.collectAsState()
         val serverStatus by container.serverStatus.status.collectAsState()
         val activeRoute by container.settings.activeRoute.collectAsState()
@@ -138,6 +139,7 @@ fun WatchTalkWearApp(container: AppContainer) {
                         phase = phase,
                         isMuted = isMuted,
                         transcript = transcript,
+                        routeInfo = routeInfo,
                         voicemailCount = voicemails.size,
                         serverStatus = serverStatus,
                         onStart = { startWithMicCheck(null) },
@@ -161,6 +163,15 @@ fun WatchTalkWearApp(container: AppContainer) {
                     voices = container.voices,
                     onEditRoute = { route -> navController.navigate("route/${route.id}") },
                     onOpenVoicePicker = { navController.navigate(ROUTE_VOICE_PICKER) },
+                    onOpenTierPicker = { navController.navigate(ROUTE_TIER_PICKER) },
+                )
+            }
+
+            composable(ROUTE_TIER_PICKER) {
+                TierPickerScreen(
+                    settings = container.settings,
+                    voices = container.voices,
+                    api = container.api,
                 )
             }
 
@@ -211,4 +222,5 @@ fun WatchTalkWearApp(container: AppContainer) {
 private const val ROUTE_CALL = "call"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_VOICE_PICKER = "voice_picker"
+private const val ROUTE_TIER_PICKER = "tier_picker"
 private const val ROUTE_VOICEMAIL_LIST = "voicemail_list"

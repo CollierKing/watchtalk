@@ -53,7 +53,7 @@ from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.utils.tracing.service_decorators import traced_llm
 
 from watchtalk_server.acknowledgment import SpeakAcknowledgmentFrame
-from watchtalk_server.frames import AgentEventFrame, ModelCallFrame
+from watchtalk_server.frames import AgentEventFrame, ModelCallFrame, RouteInfoFrame
 from watchtalk_server.pipelines import UNHEARD_PROMPT
 from watchtalk_server.stages import model_call_stats
 from watchtalk_server.toolkit import (
@@ -627,16 +627,29 @@ class ModelCallTimer:
                 times[1] = now
         elif (times := self._open.pop(run_id, None)) is not None:
             output = event.get("data", {}).get("output")
+            resp_meta = getattr(output, "response_metadata", None)
             stats = model_call_stats(
                 started=times[0],
                 first_chunk=times[1],
                 ended=now,
-                response=getattr(output, "response_metadata", None),
+                response=resp_meta,
                 usage=getattr(output, "usage_metadata", None),
                 tool_calls=len(getattr(output, "tool_calls", None) or []),
             )
             self.stats.append(stats)
             await self._service.push_frame(ModelCallFrame(stats))
+            if isinstance(resp_meta, dict) and (resp_meta.get("eluvix_upstream") or resp_meta.get("eluvix_model")):
+                raw_cost = resp_meta.get("cost_usd", 0.0)
+                cost = float(raw_cost) if isinstance(raw_cost, int | float) and not isinstance(raw_cost, bool) else 0.0
+                await self._service.push_frame(
+                    RouteInfoFrame(
+                        upstream=str(resp_meta.get("eluvix_upstream") or "eluvix")[:64],
+                        model=str(resp_meta.get("eluvix_model") or "")[:64],
+                        tier=str(resp_meta.get("eluvix_tier") or "auto")[:64],
+                        local=(cost <= 0.0),
+                        cost_usd=cost,
+                    )
+                )
 
 
 # MARK: - Messages and events

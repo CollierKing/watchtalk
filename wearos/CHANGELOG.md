@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Eluvix Switchyard routing tier selector under **Settings > Agent > Routing Tier** (`auto`, `eluvix/fast-local`, `eluvix/code-specialist`, `eluvix/heavy-reasoning`, `eluvix/frontier-verified`), persisted locally and sent via `session.start` `options.tier`.
+- Live active-call sovereign routing badge displaying `Local · $0.00` or `Cloud · <model>` from server `agent.route` control events, plus capability sync from `GET /voices`.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added

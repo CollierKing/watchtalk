@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -250,6 +251,63 @@ class SettingsAndSessionTest {
             SessionController.Phase.Failed(CallFailure.TOKEN_REJECTED, "HTTP 401"),
             controller.phase.value
         )
+    }
+
+    @Test
+    fun eluvixTierPersistsAndAgentRouteUpdatesCallState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(dispatcher)
+        val fakeSocket = FakeSocket()
+        val fakeAudio = FakeAudioEngine()
+        val prefs = InMemoryPreferencesStore()
+        val settings = ServerSettings(prefs, InMemorySecretStore())
+        settings.save(
+            com.watchtalk.wear.settings.RouteDetails(
+                url = "wss://agent.example.com/ws",
+                token = "secret",
+            ),
+            ServerRoute.TAILNET,
+        )
+
+        val voices = VoiceSettings(prefs)
+        voices.selectTier("eluvix/heavy-reasoning")
+        assertEquals("eluvix/heavy-reasoning", VoiceSettings(prefs).selectedTier.value)
+
+        val controller = SessionController(
+            scope = scope,
+            socket = fakeSocket,
+            audio = fakeAudio,
+            api = FakeApi(),
+            clientInfo = ClientInfo("WatchTalk", "0.1.0", "wearOS", "14", "Watch"),
+            voices = voices,
+            audioCodecs = emptyList(),
+            configurationProvider = { settings.configuration() },
+        )
+
+        controller.start()
+        runCurrent()
+        fakeSocket.emit(SocketEvent.Opened(isDirectNetwork = true))
+        runCurrent()
+
+        val startMsg = fakeSocket.sentMessages.first() as ClientMessage.SessionStart
+        assertEquals("eluvix/heavy-reasoning", startMsg.tier)
+
+        val route = ServerMessage.AgentRoute(
+            upstream = "anthropic",
+            model = "claude-sonnet",
+            tier = "eluvix/heavy-reasoning",
+            local = false,
+            costUsd = 0.012,
+        )
+        fakeSocket.emit(SocketEvent.Control(route))
+        runCurrent()
+        assertEquals(route, controller.routeInfo.value)
+
+        controller.end()
+        runCurrent()
+        advanceTimeBy(SessionController.HANGUP_WAIT_MS + 50)
+        runCurrent()
+        assertNull(controller.routeInfo.value)
     }
 }
 

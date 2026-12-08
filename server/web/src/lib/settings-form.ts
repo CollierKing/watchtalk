@@ -14,6 +14,18 @@ export const WEATHER_UNITS = [
   { value: "celsius", label: "Celsius, km/h" },
 ];
 
+export const ELUVIX_TIER_LABELS: Record<string, string> = {
+  auto: "Auto ($0.00 local first)",
+  "eluvix/fast-local": "Fast local ($0.00)",
+  "eluvix/code-specialist": "Code specialist",
+  "eluvix/heavy-reasoning": "Heavy reasoning",
+  "eluvix/frontier-verified": "Frontier verified",
+};
+
+export function eluvixTierItems(tiers: string[]) {
+  return tiers.map((value) => ({ value, label: ELUVIX_TIER_LABELS[value] ?? value }));
+}
+
 // MARK: - Settings form
 
 /** The form as it opens: the saved values, an empty token field (which keeps the saved token). */
@@ -39,6 +51,11 @@ export function formFromSettings(data: SettingsData): SettingsForm {
       cue_after_ms: secondsText(data.cue_after_ms),
       unheard_timeout_ms: secondsText(data.unheard_timeout_ms),
     },
+    eluvix_url: data.eluvix_url ?? "",
+    eluvix_api_key: "",
+    clear_eluvix_api_key: false,
+    eluvix_tier: data.eluvix_tier ?? "auto",
+    eluvix_memory_on: data.eluvix_memory_on ?? true,
   };
 }
 

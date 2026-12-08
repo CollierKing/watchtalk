@@ -46,6 +46,7 @@ class WireProtocolTest {
             voicemailId = "vm-42",
             acknowledged = true,
             openingPlayed = false,
+            tier = "eluvix/fast-local",
         )
         val root = Json.parseToJsonElement(msg.encoded()).jsonObject
         assertEquals("session.start", root["type"]?.jsonPrimitive?.content)
@@ -66,7 +67,12 @@ class WireProtocolTest {
         assertEquals("vm-42", options["voicemail_id"]?.jsonPrimitive?.content)
         assertEquals("true", options["acknowledged"]?.jsonPrimitive?.content)
         assertNull(options["opening_played"])
+        assertEquals("eluvix/fast-local", options["tier"]?.jsonPrimitive?.content)
         assertEquals("sess-1", root["resume"]?.jsonObject?.get("session_id")?.jsonPrimitive?.content)
+
+        val defaultMsg = ClientMessage.SessionStart(client = clientInfo)
+        val defaultOptions = Json.parseToJsonElement(defaultMsg.encoded()).jsonObject["options"]!!.jsonObject
+        assertNull(defaultOptions["tier"])
     }
 
     @Test
@@ -112,6 +118,18 @@ class WireProtocolTest {
         assertEquals(
             ServerMessage.AgentSpeakingStarted,
             ServerMessage.decode("""{"type":"agent.speaking.started","protocol_version":1}""")
+        )
+        assertEquals(
+            ServerMessage.AgentRoute(
+                upstream = "lemonade",
+                model = "Qwen3-8B",
+                tier = "eluvix/fast-local",
+                local = true,
+                costUsd = 0.0,
+            ),
+            ServerMessage.decode(
+                """{"type":"agent.route","protocol_version":1,"upstream":"lemonade","model":"Qwen3-8B","tier":"eluvix/fast-local","local":true,"cost_usd":0.0}"""
+            )
         )
         assertEquals(
             ServerMessage.Unknown("future.feature"),

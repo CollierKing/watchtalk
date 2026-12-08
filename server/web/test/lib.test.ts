@@ -323,6 +323,12 @@ describe("settings form", () => {
       unheard_timeout_ms: null,
       timing_defaults: { turn_wait_ms: 2000, cue_after_ms: 1500, unheard_timeout_ms: 3000 },
       timing_ranges: { turn_wait_ms: [500, 3000], cue_after_ms: [500, 5000], unheard_timeout_ms: [2000, 5000] },
+      eluvix_url: null,
+      eluvix_key_set: false,
+      eluvix_env_set: false,
+      eluvix_tier: "auto",
+      eluvix_tiers: ["auto", "eluvix/fast-local"],
+      eluvix_memory_on: true,
     };
     expect(formFromSettings(data)).toEqual({
       notes_file: "",
@@ -341,6 +347,11 @@ describe("settings form", () => {
       chores_log_range: "",
       chores_cadence_range: "",
       timing: { turn_wait_ms: "1.5", cue_after_ms: "0", unheard_timeout_ms: "" },
+      eluvix_url: "",
+      eluvix_api_key: "",
+      clear_eluvix_api_key: false,
+      eluvix_tier: "auto",
+      eluvix_memory_on: true,
     });
   });
 
@@ -368,6 +379,11 @@ describe("settings form", () => {
       weather_place: "", weather_days: "today", weather_units: "celsius", tools: [], acknowledgment_on: true,
       acknowledgment_phrase: "", chores_sheet: "", chores_list_range: "", chores_log_range: "", chores_cadence_range: "",
       timing: { turn_wait_ms: "1.5", cue_after_ms: "", unheard_timeout_ms: "3" },
+      eluvix_url: "https://127.0.0.1:3588",
+      eluvix_api_key: "",
+      clear_eluvix_api_key: false,
+      eluvix_tier: "auto",
+      eluvix_memory_on: true,
     };
     const payload = settingsPayload(form);
     expect(payload).toMatchObject({ turn_wait_ms: 1500, cue_after_ms: null, unheard_timeout_ms: 3000 });

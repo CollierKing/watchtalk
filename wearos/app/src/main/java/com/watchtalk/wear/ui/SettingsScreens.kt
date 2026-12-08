@@ -69,15 +69,23 @@ fun SettingsScreen(
     voices: VoiceSettings,
     onEditRoute: (ServerRoute) -> Unit,
     onOpenVoicePicker: () -> Unit,
+    onOpenTierPicker: () -> Unit = {},
 ) {
     val activeRoute by settings.activeRoute.collectAsState()
     val revision by settings.revision.collectAsState()
     val selectedVoiceId by voices.selectedVoiceId.collectAsState()
     val catalog by voices.catalog.collectAsState()
+    val selectedTier by voices.selectedTier.collectAsState()
+    val eluvixCaps by voices.eluvixCapabilities.collectAsState()
     val listState = rememberScalingLazyListState()
 
     val selectedVoiceName = remember(selectedVoiceId, catalog) {
         voices.selectedOption?.name ?: "Server default"
+    }
+    val selectedTierName = remember(selectedTier, eluvixCaps) {
+        selectedTier?.let { VoiceSettings.tierDisplayName(it) }
+            ?: eluvixCaps?.tier?.let { "Default (${VoiceSettings.tierDisplayName(it)})" }
+            ?: "Server default"
     }
 
     Scaffold(
@@ -124,6 +132,15 @@ fun SettingsScreen(
                     colors = ChipDefaults.secondaryChipColors(),
                     label = { Text("Voice") },
                     secondaryLabel = { Text(selectedVoiceName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Chip(
+                    onClick = onOpenTierPicker,
+                    colors = ChipDefaults.secondaryChipColors(),
+                    label = { Text("Routing Tier") },
+                    secondaryLabel = { Text(selectedTierName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -345,6 +362,7 @@ fun VoicePickerScreen(
             val list: VoiceList = api.voices(server)
             supportsSamples = list.samples
             list.catalog?.let { voices.updateCatalog(it) }
+            voices.updateEluvix(list.eluvix)
             if (list.voices.isEmpty()) {
                 statusMessage = "Server offers no voice selection"
             }
@@ -474,6 +492,99 @@ fun VoicePickerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun TierPickerScreen(
+    settings: ServerSettings,
+    voices: VoiceSettings,
+    api: WatchTalkApiClient,
+) {
+    val selectedTier by voices.selectedTier.collectAsState()
+    val eluvixCaps by voices.eluvixCapabilities.collectAsState()
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val listState = rememberScalingLazyListState()
+
+    LaunchedEffect(Unit) {
+        val server = (settings.configuration() as? ServerConfigResult.Success)?.config ?: return@LaunchedEffect
+        try {
+            val list = api.voices(server)
+            list.catalog?.let { voices.updateCatalog(it) }
+            voices.updateEluvix(list.eluvix)
+            if (list.eluvix != null && !list.eluvix.enabled) {
+                statusMessage = "Eluvix gateway not enabled on active profile"
+            }
+        } catch (e: ApiRequestException) {
+            statusMessage = e.userMessage(loadingList = true)
+        } catch (_: Exception) {
+            statusMessage = "Server unreachable"
+        }
+    }
+
+    val offeredTiers = eluvixCaps?.tiers?.takeIf { it.isNotEmpty() } ?: VoiceSettings.DEFAULT_TIERS
+    val defaultSubtitle = eluvixCaps?.tier?.let { VoiceSettings.tierDisplayName(it) }
+
+    Scaffold(
+        timeText = { TimeText() },
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+    ) {
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+        ) {
+            item {
+                ListHeader { Text("Routing Tier") }
+            }
+
+            if (statusMessage != null) {
+                item {
+                    Text(
+                        text = statusMessage!!,
+                        color = Color(0xFF8E8E93),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            item {
+                ToggleChip(
+                    checked = selectedTier == null,
+                    onCheckedChange = { if (it) voices.selectTier(null) },
+                    label = { Text("Server default") },
+                    secondaryLabel = defaultSubtitle?.let { name -> { Text(name) } },
+                    toggleControl = { RadioButton(selected = selectedTier == null) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            items(offeredTiers) { tierId ->
+                ToggleChip(
+                    checked = selectedTier == tierId,
+                    onCheckedChange = { if (it) voices.selectTier(tierId) },
+                    label = {
+                        Text(
+                            text = VoiceSettings.tierDisplayName(tierId),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    secondaryLabel = {
+                        Text(
+                            text = tierId,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    toggleControl = { RadioButton(selected = selectedTier == tierId) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

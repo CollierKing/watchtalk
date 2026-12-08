@@ -19,6 +19,7 @@ export const queryKeys = {
   },
   benchmark: { all: ["benchmark"] as const },
   settings: { all: ["settings"] as const },
+  eluvixStatus: { all: ["eluvix-status"] as const },
   recordings: { all: ["recordings"] as const },
   checkIns: { all: ["check-ins"] as const },
   chat: {

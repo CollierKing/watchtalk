@@ -10,6 +10,7 @@ Standalone Wear OS 3+ (`minSdk 30`) client for WatchTalk, built with Kotlin and 
 - **Foreground call service:** Holds wake and low-latency Wi-Fi locks with an ongoing call notification offering Mute/Unmute and End actions.
 - **Encrypted settings & paired-phone input:** Tailscale and Cloudflare Tunnel routes stored in Android Keystore (`AES/GCM/NoPadding`), editable via Wear OS `RemoteInput` (paired phone keyboard or on-watch keyboard), plus optional `server.local.properties` pre-fill for private builds.
 - **Voice picker, acknowledgments, openings & voicemails:** Preview server voices (`GET /voices/{id}/sample`), cache instant call-start acknowledgment clips (`ETag` / `304`), play voicemail audio, delete voicemails, and place contextual callbacks (`voicemail_id`).
+- **Eluvix Switchyard routing:** Choose a Switchyard routing tier (`auto`, `eluvix/fast-local`, `eluvix/code-specialist`, `eluvix/heavy-reasoning`, `eluvix/frontier-verified`) under **Settings > Agent > Routing Tier** (`options.tier` in `session.start`), and view the live `Local · $0.00` or `Cloud · <model>` pill badge driven by server `agent.route` events.
 - **Watch-face complication:** `SHORT_TEXT`, `MONOCHROMATIC_IMAGE`, and `SMALL_IMAGE` complication data source opening the Start screen.
 
 ## Build & Test

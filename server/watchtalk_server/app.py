@@ -31,9 +31,10 @@ from watchtalk_server.chat_api import add_chat
 from watchtalk_server.chat_store import DEFAULT_DB as CHAT_DB
 from watchtalk_server.chat_store import ChatStore
 from watchtalk_server.commit import server_about, server_commit
-from watchtalk_server.config import SERVER_ROOT, ConfigError, Settings, load_settings
+from watchtalk_server.config import ELUVIX_AGENT_SERVICE, SERVER_ROOT, ConfigError, Settings, load_settings
 from watchtalk_server.dashboard import HEADERS as DASHBOARD_HEADERS
 from watchtalk_server.dashboard import WEB_ROOT, DashboardAccess, add_dashboard
+from watchtalk_server.eluvix import ELUVIX_TIERS, resolve_eluvix
 from watchtalk_server.openings import RING_SECONDS, Openings, ring_key, voicemail_key
 from watchtalk_server.pipelines import Opening, call_timing, cue_lines
 from watchtalk_server.recordings import DEFAULT_ROOT as RECORDINGS_ROOT
@@ -244,13 +245,21 @@ def create_app(
         if denied := denial(request.headers, request.client.host if request.client else None):
             return denied
         profile = settings.profile
+        eluvix_enabled = profile.section("llm").get("service") == ELUVIX_AGENT_SERVICE
+        eluvix_tier = resolve_eluvix(tool_settings=app.state.tool_settings.current).tier
+        eluvix_meta = {
+            "enabled": eluvix_enabled,
+            "tier": eluvix_tier,
+            "tiers": list(ELUVIX_TIERS),
+        }
         if not profile.voices:
-            return JSONResponse({"voices": [], "samples": False})
+            return JSONResponse({"voices": [], "samples": False, "eluvix": eluvix_meta})
         return JSONResponse(
             {
                 "voices": [{"id": v.id, "name": v.name} for v in profile.voices],
                 "voice": profile.default_voice,
                 "samples": samples.available,
+                "eluvix": eluvix_meta,
             }
         )
 

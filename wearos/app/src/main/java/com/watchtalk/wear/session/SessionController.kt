@@ -72,6 +72,9 @@ class SessionController(
     private val _transcript = MutableStateFlow<String?>(null)
     val transcript: StateFlow<String?> = _transcript.asStateFlow()
 
+    private val _routeInfo = MutableStateFlow<ServerMessage.AgentRoute?>(null)
+    val routeInfo: StateFlow<ServerMessage.AgentRoute?> = _routeInfo.asStateFlow()
+
     private var activeServer: ServerConfiguration? = null
     private var voicemailId: String? = null
     private var resumeInfo: ResumeInfo? = null
@@ -268,6 +271,7 @@ class SessionController(
                     voicemailId = if (isResuming) null else voicemailId,
                     acknowledged = !isResuming && playedAcknowledgment,
                     openingPlayed = !isResuming && playedOpening,
+                    tier = voices.selectedTier.value,
                 )
                 socket.send(startMsg)
                 readyTimeoutJob?.cancel()
@@ -370,6 +374,10 @@ class SessionController(
                 if (msg.text.isNotBlank()) {
                     _transcript.value = msg.text.trim()
                 }
+            }
+
+            is ServerMessage.AgentRoute -> {
+                _routeInfo.value = msg
             }
 
             is ServerMessage.SessionEnd -> {
@@ -516,6 +524,7 @@ class SessionController(
         activeServer = null
         _isMuted.value = false
         _transcript.value = null
+        _routeInfo.value = null
         updatePhase(Phase.Idle)
         refreshAcknowledgmentAfterCall(server)
     }
@@ -550,6 +559,7 @@ class SessionController(
     )
 
     private fun resetPerCallCounters() {
+        _routeInfo.value = null
         resumeInfo = null
         playedAcknowledgment = false
         playedOpening = false
@@ -630,6 +640,7 @@ class ServerStatusController(
         try {
             val list = api.voices(server)
             list.catalog?.let { voices.updateCatalog(it) }
+            voices.updateEluvix(list.eluvix)
             _status.value = Status.Live
             onServerLive?.invoke()
             acknowledgments.refresh(api, server, voices.effectiveVoiceId())
