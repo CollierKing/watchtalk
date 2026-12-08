@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to the WatchTalk Wear OS app are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-07
+
+### Added
+
+- Standalone Wear OS app for low-latency, interruptible voice conversations over WatchTalk wire protocol v1 (`pcm_s16le` and 20 ms `opus`).
+- Full-duplex audio engine (`VOICE_COMMUNICATION` with hardware acoustic echo cancellation and instant `playback.clear` barge-in), foreground call service, and session auto-reconnect.
+- On-watch Tailscale and Cloudflare Tunnel route settings backed by Android Keystore encryption, paired-phone keyboard `RemoteInput`, voice picker with WAV previews, cached acknowledgment and opening clips, voicemail playback/callbacks, and watch-face complication.

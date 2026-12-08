@@ -15,12 +15,13 @@ on:
     paths:
       - "server/pyproject.toml"
       - "Config/Base.xcconfig"
+      - "wearos/gradle.properties"
   workflow_dispatch:
     inputs:
       scope:
         description: Scope whose current version to tag and publish
         type: choice
-        options: [server, watchos]
+        options: [server, watchos, wearos]
 
 permissions:
   contents: read
@@ -38,6 +39,7 @@ jobs:
     outputs:
       server: ${{ steps.tag.outputs.server }}
       watchos: ${{ steps.tag.outputs.watchos }}
+      wearos: ${{ steps.tag.outputs.wearos }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,4 +83,14 @@ jobs:
     uses: ./.github/workflows/testflight.yml
     with:
       tag: ${{ needs.tag.outputs.watchos }}
+    secrets: inherit
+
+  wearos:
+    needs: tag
+    if: needs.tag.outputs.wearos != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/wearos.yml
+    with:
+      tag: ${{ needs.tag.outputs.wearos }}
     secrets: inherit

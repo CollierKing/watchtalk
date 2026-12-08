@@ -59,6 +59,8 @@ SCOPES = {
               "server/pyproject.toml", r'^version = "([^"]+)"$', "GitHub Release (tarball)"),
         Scope("watchos", ("WatchTalk", "WatchTalkIntents", "WatchTalkWidgets", "Shared", "Config", "WatchTalk.xcodeproj"),
               "CHANGELOG.md", "Config/Base.xcconfig", r"^MARKETING_VERSION = (\S+)$", "TestFlight + GitHub Release"),
+        Scope("wearos", ("wearos",), "wearos/CHANGELOG.md",
+              "wearos/gradle.properties", r"^VERSION_NAME=(\S+)$", "GitHub Release (APK)"),
     )
 }
 
@@ -202,7 +204,7 @@ def owner(path: str) -> Optional[Scope]:
     parts = Path(path).parts
     if name.endswith(".md") or "docs" in parts:
         return None
-    if any(p in ("test", "tests") or p.endswith("Tests") for p in parts):
+    if any(p in ("test", "tests", "androidTest") or p.endswith("Tests") for p in parts):
         return None
     for scope in SCOPES.values():
         if any(path.startswith(p + "/") for p in scope.paths):
