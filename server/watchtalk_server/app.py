@@ -15,42 +15,45 @@ from fastapi.responses import JSONResponse, Response
 from loguru import logger
 
 from watchtalk_server.acknowledgment import Acknowledgments, NoAcknowledgment
-from watchtalk_server.auth import FailureLimiter, authorized, client_key
+from watchtalk_server.admin_api import add_admin_and_pairing_api
+from watchtalk_server.auth import FailureLimiter, client_key
 from watchtalk_server.check_ins import DEFAULT_STATE as CHECK_IN_STATE
 from watchtalk_server.check_ins import RULES_NAME, CheckIns, CheckInState, RulesError, RulesStore
 from watchtalk_server.call_quality import RunReader
 from watchtalk_server.call_threads import (
-    CALL_HISTORY_CHARS,
-    CALL_HISTORY_TURNS,
-    THREAD_REASON,
     CallThreads,
-    thread_opening,
 )
 from watchtalk_server.chat import CHAT_PROMPT_FILE, Chat, chat_available, profile_parts
 from watchtalk_server.chat_api import add_chat
 from watchtalk_server.chat_store import DEFAULT_DB as CHAT_DB
 from watchtalk_server.chat_store import ChatStore
 from watchtalk_server.commit import server_about, server_commit
-from watchtalk_server.config import SERVER_ROOT, ConfigError, Settings, load_settings
+from watchtalk_server.config import (
+    DEFAULT_TENANTS_DIR,
+    ELUVIX_AGENT_SERVICE,
+    SERVER_ROOT,
+    ConfigError,
+    Settings,
+    load_settings,
+)
 from watchtalk_server.dashboard import HEADERS as DASHBOARD_HEADERS
 from watchtalk_server.dashboard import WEB_ROOT, DashboardAccess, add_dashboard
-from watchtalk_server.openings import RING_SECONDS, Openings, ring_key, voicemail_key
-from watchtalk_server.pipelines import Opening, call_timing, cue_lines
+from watchtalk_server.eluvix import ELUVIX_TIERS, resolve_eluvix
+from watchtalk_server.openings import Openings, ring_key, voicemail_key
+from watchtalk_server.pipelines import call_timing, cue_lines
 from watchtalk_server.recordings import DEFAULT_ROOT as RECORDINGS_ROOT
 from watchtalk_server.recordings import Recordings
 from watchtalk_server.push import DEFAULT_STORE, ENVIRONMENTS, DeviceStore, PendingRing, Ringer, valid_token
 from watchtalk_server.samples import SampleUnavailable, VoiceSamples, wav
 from watchtalk_server.session import WireSession
 from watchtalk_server.session_runs import SessionRuns, server_tags
+from watchtalk_server.tenants import Principal, TenantRegistry, TenantWorkspace
 from watchtalk_server.tool_settings import ToolSettings, ToolSettingsStore
 from watchtalk_server.tracing import Tracer
 from watchtalk_server.voicemail import DEFAULT_STORE as VOICEMAIL_STORE
 from watchtalk_server.voicemail import (
-    VOICEMAIL_SECONDS,
     VoicemailStore,
     Voicemails,
-    callback_opening,
-    ring_opening,
     valid_reason,
 )
 from watchtalk_server.warmup import CallPrimer, prime_agent, warm_up
@@ -87,12 +90,6 @@ def create_app(
     app.state.call_threads = call_threads
     limiter = FailureLimiter(settings.auth_failure_limit, settings.auth_failure_window_seconds)
 
-    def find_session(session_id: str) -> WireSession | None:
-        """A running session to resume (section 6.11)."""
-        return next(
-            (s for s in sessions if s.session_id == session_id and not s.handed_over), None
-        )
-
     samples = VoiceSamples(settings.profile)
     store = ToolSettingsStore(
         settings.settings_file, settings.profile_tools, call_timing(settings.profile, ToolSettings())
@@ -100,96 +97,36 @@ def create_app(
     app.state.tool_settings = store
     # Ollama drops the cached prompt while idle; each call has it read again while the wearer speaks.
     primer = CallPrimer.for_profile(settings.profile, lambda: store.current)
-
-    async def ring_watch(
-        reason: str | None, voicemail: str | None = None, check_in: str | None = None, caller: str | None = None,
-        thread_id: int | None = None, opening: Opening | None = None,
-    ):
-        """Rings when it can (section 6.13): the ring, or why not ("push_off", "no_device", "busy").
-
-        `thread_id` and `opening`: "Call me" from a chat thread, whose call starts with that context.
-        """
-        if not ringer.configured:
-            return "push_off"
-        if not ringer.store.devices:
-            return "no_device"
-        # A parked session may still be in a call that is reconnecting.
-        if any(not s.closed for s in sessions):
-            return "busy"
-
-        def prepare(call_id: str):
-            if thread_id is not None:
-                call_threads.ringing(call_id, thread_id)
-            if opening is not None:
-                openings.prepare(ring_key(call_id), opening, voicemails.last_voice, RING_SECONDS)
-            elif reason:
-                openings.prepare(ring_key(call_id), ring_opening(reason), voicemails.last_voice, RING_SECONDS)
-
-        result = await ringer.ring(
-            reason, voicemail, check_in, caller, before_send=prepare, thread_id=thread_id, opening=opening
-        )
-        if not result.delivered:
-            openings.discard(ring_key(result.call_id))
-            call_threads.rang(result.call_id)
-        return result
-
-    async def ring_check_in(reason: str, voicemail: str, check_in: str, caller: str) -> str:
-        result = await ring_watch(reason, voicemail, check_in, caller)
-        if isinstance(result, str):
-            return result
-        return "rang" if result.delivered else "not_delivered"
-
-    # Section 6.16: scheduled check-in calls; the scheduler starts with the server (`WatchTalkServer`).
-    if check_ins is None:
-        check_ins = CheckIns(
-            RulesStore(settings.settings_file.with_name(RULES_NAME)),
-            CheckInState(settings.check_in_state or CHECK_IN_STATE),
-            lambda: store.current,
-            ring_check_in,
-        )
-    app.state.check_ins = check_ins
-
-    async def missed(call_id: str, ring: PendingRing):
-        openings.discard(ring_key(call_id))
-        if ring.thread_id is not None:
-            # a missed "Call me" leaves a note in its thread, and no voicemail.
-            call_threads.rang(call_id)
-            await call_threads.missed(ring.thread_id)
-            return
-        if (ref := check_ins.call(ring.check_in)) is not None:
-            await asyncio.to_thread(check_ins.state.record, ref.ref, "voicemail")
-        left = await voicemails.leave(call_id, ring)
-        await call_threads.voicemail(left, ring.caller)
-        opening = callback_opening(left, store.current.zone())
-        openings.prepare(voicemail_key(left.id), opening, voicemails.last_voice, VOICEMAIL_SECONDS)
-
-    ringer.on_missed = missed
-
-    def answer_ring(call_id: str | None) -> PendingRing | None:
-        ring = ringer.answer(call_id)
-        if ring is not None and ring.thread_id is not None:
-            call_threads.rang(call_id)
-        if ring is not None and (ref := check_ins.call(ring.check_in)) is not None:
-            ref.state.record(ref.ref, "answered")
-        return ring
-
-    app.state.answer_ring = answer_ring
-    add_check_in_api(app, check_ins)
-    reader = RunReader(settings.mlflow_tracking_uri, settings.mlflow_sessions_experiment)
-    recordings = Recordings(settings.recordings_dir or RECORDINGS_ROOT)
-    app.state.recordings = recordings
     # prepared once the server is listening (`WatchTalkServer.startup`), and again when the settings change.
     # with the tool cue lines, so a slow tool turn's line plays at once.
     acknowledgments = Acknowledgments(settings.profile, cue_lines=cue_lines(settings.profile))
     app.state.acknowledgments = acknowledgments
     about = about or server_about()
-    # chat with the agent; the summaries wait while a call is open.
+    reader = RunReader(settings.mlflow_tracking_uri, settings.mlflow_sessions_experiment)
+    recordings = Recordings(settings.recordings_dir or RECORDINGS_ROOT)
+    app.state.recordings = recordings
+
+    if check_ins is None:
+        async def ring_owner_check_in(reason: str, voicemail: str, check_in: str, caller: str) -> str:
+            result = await owner_ws.ring_watch(sessions, reason, voicemail, check_in, caller)
+            if isinstance(result, str):
+                return result
+            return "rang" if result.delivered else "not_delivered"
+
+        check_ins = CheckIns(
+            RulesStore(settings.settings_file.with_name(RULES_NAME)),
+            CheckInState(settings.check_in_state or CHECK_IN_STATE),
+            lambda: store.current,
+            ring_owner_check_in,
+        )
+    app.state.check_ins = check_ins
+
     if chat is None:
         chat = Chat(
             chat_store,
             store,
             profile_parts(settings.profile) if chat_available(settings.profile) else None,
-            call_active=lambda: any(not s.closed for s in sessions),
+            call_active=lambda: any(not s.closed and getattr(s, "user_id", "owner") == "owner" for s in sessions),
             tracer=tracer,
             profile_name=settings.profile.name,
             prime_chat=lambda snapshot: prime_agent(settings.profile, snapshot, CHAT_PROMPT_FILE.read_text().strip()),
@@ -198,39 +135,62 @@ def create_app(
     chat.call_threads = call_threads.states
     app.state.chat = chat
 
+    owner_ws = TenantWorkspace(
+        user_id="owner",
+        tool_settings=store,
+        chat_store=chat_store,
+        call_threads=call_threads,
+        chat=chat,
+        ringer=ringer,
+        voicemails=voicemails,
+        openings=openings,
+        recordings=recordings,
+        check_ins=check_ins,
+    )
+
+    async def missed(call_id: str, ring: PendingRing):
+        await owner_ws.missed(call_id, ring)
+
+    ringer.on_missed = missed
+    app.state.answer_ring = owner_ws.answer_ring
+
+    tenants_root = settings.tenants_dir or DEFAULT_TENANTS_DIR
+    tenants = TenantRegistry(tenants_root, settings, owner_ws, sessions, acknowledgments, tracer=tracer)
+    app.state.tenants = tenants
+
+    add_check_in_api(app, check_ins)
+    add_admin_and_pairing_api(app, settings, tenants, sessions, limiter)
+
     async def ring_thread(thread_id: int) -> str:
         """"Call me" from a chat thread: "ringing", or why not (as `ring_watch`, or "not_delivered")."""
-        thread = await asyncio.to_thread(chat_store.thread, thread_id)
-        if thread is None:
-            return "not_found"
-        if chat.running is not None or thread_id in call_threads.states():
-            return "busy"
-        history = await asyncio.to_thread(chat_store.history, thread_id, CALL_HISTORY_CHARS, CALL_HISTORY_TURNS)
-        caller = (thread.title or thread.caller or "Chat")[:40]
-        result = await ring_watch(THREAD_REASON, caller=caller, thread_id=thread_id, opening=thread_opening(history))
-        if isinstance(result, str):
-            return result
-        return "ringing" if result.delivered else "not_delivered"
+        return await owner_ws.ring_thread(sessions, thread_id)
 
-    def can_ring() -> bool:
-        return ringer.configured and bool(ringer.store.devices)
-
-    add_chat(app, chat, store, DASHBOARD_HEADERS, ring_thread, can_ring)
+    add_chat(app, chat, store, DASHBOARD_HEADERS, ring_thread, owner_ws.can_ring)
     add_dashboard(app, store, reader, web_root, recordings, acknowledgments, about)
     app.add_middleware(DashboardAccess)
 
-    def denial(headers, peer: str | None, what: str = "request") -> Response | None:
-        """Section 7 for HTTP requests too: 429 after repeated failures, else 401 without a valid token."""
+    def authenticate_request(headers, peer: str | None, what: str = "request") -> tuple[Principal | None, Response | None]:
+        """Section 7 for HTTP & WS: 429 after repeated failures, else 401 without a valid Watch/owner token."""
         client = client_key(headers, peer)
         retry_after = limiter.retry_after(client)
         if retry_after is not None:
             logger.info(f"Rejected {what}: too many failed token checks")
-            return Response(status_code=429, headers={"Retry-After": str(max(math.ceil(retry_after), 1))})
-        if not authorized(headers.get("authorization"), settings.tokens):
+            return None, Response(status_code=429, headers={"Retry-After": str(max(math.ceil(retry_after), 1))})
+        principal = tenants.authenticate(headers.get("authorization"))
+        if principal is None:
             limiter.record_failure(client)
             logger.info(f"Rejected {what}: missing, malformed, or unknown bearer token")
-            return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
-        return None
+            return None, Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        return principal, None
+
+    def find_session_for(user_id: str):
+        def _find(session_id: str) -> WireSession | None:
+            return next(
+                (s for s in sessions if s.session_id == session_id and s.user_id == user_id and not s.handed_over),
+                None,
+            )
+
+        return _find
 
     @app.get("/healthz")
     async def healthz():
@@ -241,22 +201,33 @@ def create_app(
 
     @app.get("/voices")
     async def voices(request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
         profile = settings.profile
+        eluvix_enabled = profile.section("llm").get("service") == ELUVIX_AGENT_SERVICE
+        eluvix_tier = resolve_eluvix(tool_settings=principal.workspace.tool_settings.current).tier
+        eluvix_meta = {
+            "enabled": eluvix_enabled,
+            "tier": eluvix_tier,
+            "tiers": list(ELUVIX_TIERS),
+        }
         if not profile.voices:
-            return JSONResponse({"voices": [], "samples": False})
+            return JSONResponse({"voices": [], "samples": False, "eluvix": eluvix_meta})
         return JSONResponse(
             {
                 "voices": [{"id": v.id, "name": v.name} for v in profile.voices],
                 "voice": profile.default_voice,
                 "samples": samples.available,
+                "eluvix": eluvix_meta,
             }
         )
 
     @app.get("/voices/{voice_id}/sample")
     async def voice_sample(voice_id: str, request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        _, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
         try:
             audio = await samples.sample(voice_id)
@@ -270,13 +241,16 @@ def create_app(
     @app.get("/voices/{voice_id}/acknowledgment")
     async def voice_acknowledgment(voice_id: str, request: Request):
         # Section 6.12: the Watch keeps this clip and plays it itself the moment a call's audio starts.
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
+        ws = principal.workspace
         try:
-            clip = app.state.acknowledgments.watch_clip(voice_id, app.state.tool_settings.current)
+            clip = app.state.acknowledgments.watch_clip(voice_id, ws.tool_settings.current)
             # the Watch's voice, for the next prepared line, until a call says otherwise.
-            if voicemails.last_voice is None:
-                voicemails.last_voice = voice_id
+            if ws.voicemails.last_voice is None:
+                ws.voicemails.last_voice = voice_id
         except NoAcknowledgment:
             logger.info("Acknowledgment for the Watch: none (404)")
             return Response(status_code=404)
@@ -295,8 +269,11 @@ def create_app(
 
     @app.put("/push/voip")
     async def register_voip(request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
+        ws = principal.workspace
         try:
             body = await request.json()
         except ValueError:
@@ -305,14 +282,17 @@ def create_app(
         environment = body.get("environment") if isinstance(body, dict) else None
         if not valid_token(token) or environment not in ENVIRONMENTS:
             return JSONResponse({"error": "invalid_registration"}, status_code=400)
-        ringer.store.register(token, environment)
-        logger.info(f"VoIP push token registered ({environment})")
+        ws.ringer.store.register(token, environment)
+        logger.info(f"VoIP push token registered ({environment}) for user {principal.user_id}")
         return Response(status_code=204)
 
     @app.put("/push/alert")
     async def register_alert(request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
+        ws = principal.workspace
         try:
             body = await request.json()
         except ValueError:
@@ -321,14 +301,17 @@ def create_app(
         environment = body.get("environment") if isinstance(body, dict) else None
         if not valid_token(token) or environment not in ENVIRONMENTS:
             return JSONResponse({"error": "invalid_registration"}, status_code=400)
-        ringer.alerts.register(token, environment)
-        logger.info(f"Alert push token registered ({environment})")
+        ws.ringer.alerts.register(token, environment)
+        logger.info(f"Alert push token registered ({environment}) for user {principal.user_id}")
         return Response(status_code=204)
 
     @app.post("/calls")
     async def ring(request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
+        ws = principal.workspace
         # Section 6.14: an optional reason, which the agent opens with, or leaves as a voicemail.
         raw = await request.body()
         reason = None
@@ -340,7 +323,7 @@ def create_app(
             if not isinstance(body, dict) or ("reason" in body and not valid_reason(body["reason"])):
                 return JSONResponse({"error": "invalid_reason"}, status_code=400)
             reason = body.get("reason")
-        result = await ring_watch(reason)
+        result = await ws.ring_watch(sessions, reason)
         if result == "push_off":
             return JSONResponse({"error": "push_not_configured"}, status_code=503)
         if isinstance(result, str):
@@ -351,46 +334,57 @@ def create_app(
     # MARK: Voicemail (section 6.14)
 
     @app.post("/calls/{call_id}/missed")
-    async def missed(call_id: str, request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+    async def missed_call(call_id: str, request: Request):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
-        return Response(status_code=204 if ringer.missed(call_id) else 404)
+        assert principal is not None
+        return Response(status_code=204 if principal.workspace.ringer.missed(call_id) else 404)
 
     @app.get("/voicemails")
     async def waiting_voicemails(request: Request):
         # every waiting voicemail, newest first.
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
-        waiting = await asyncio.to_thread(voicemails.store.all)
+        assert principal is not None
+        waiting = await asyncio.to_thread(principal.workspace.voicemails.store.all)
         return JSONResponse({"voicemails": [v.summary() for v in waiting]}, headers={"Cache-Control": "no-store"})
 
     @app.get("/voicemail")
     async def voicemail(request: Request):
         # The newest only, for older Watch builds.
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
-        newest = await asyncio.to_thread(voicemails.store.newest)
+        assert principal is not None
+        newest = await asyncio.to_thread(principal.workspace.voicemails.store.newest)
         if newest is None:
             return Response(status_code=404)
         return JSONResponse(newest.summary(), headers={"Cache-Control": "no-store"})
 
     @app.get("/voicemail/{voicemail_id}/audio")
     async def voicemail_audio(voicemail_id: str, request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
-        audio = await asyncio.to_thread(voicemails.store.audio, voicemail_id)
+        assert principal is not None
+        audio = await asyncio.to_thread(principal.workspace.voicemails.store.audio, voicemail_id)
         if audio is None:
             return Response(status_code=404)
         return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
     @app.delete("/voicemail/{voicemail_id}")
     async def delete_voicemail(voicemail_id: str, request: Request):
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
-        deleted = await asyncio.to_thread(voicemails.store.delete, voicemail_id)
+        assert principal is not None
+        ws = principal.workspace
+        deleted = await asyncio.to_thread(ws.voicemails.store.delete, voicemail_id)
         if deleted:
-            openings.discard(voicemail_key(voicemail_id))
-            logger.info(f"Voicemail {voicemail_id}: deleted")
+            ws.openings.discard(voicemail_key(voicemail_id))
+            logger.info(f"Voicemail {voicemail_id}: deleted (user {principal.user_id})")
         return Response(status_code=204 if deleted else 404)
 
     # MARK: Prepared openings (section 6.17)
@@ -399,20 +393,23 @@ def create_app(
     async def voice_opening(voice_id: str, request: Request):
         # the first line of a ring (`call_id`) or a call back (`voicemail_id`) in this voice, which the
         # Watch plays itself as the call's audio starts. Under /voices, which the tunnel already routes.
-        if denied := denial(request.headers, request.client.host if request.client else None):
+        principal, denied = authenticate_request(request.headers, request.client.host if request.client else None)
+        if denied is not None:
             return denied
+        assert principal is not None
+        ws = principal.workspace
         call_id = request.query_params.get("call_id")
         voicemail_id = request.query_params.get("voicemail_id")
         if (call_id is None) == (voicemail_id is None):
             return JSONResponse({"error": "call_id_or_voicemail_id"}, status_code=400)
         key = ring_key(call_id) if call_id is not None else voicemail_key(voicemail_id)
-        if openings.preparing(key):
+        if ws.openings.preparing(key):
             logger.info("Opening for the Watch: preparing (202)")
             return Response(status_code=202, headers={"Retry-After": "1", "Cache-Control": "no-store"})
-        if openings.speak_in(key, voice_id):
+        if ws.openings.speak_in(key, voice_id):
             logger.info("Opening for the Watch: speaking it in this voice (202)")
             return Response(status_code=202, headers={"Retry-After": "1", "Cache-Control": "no-store"})
-        line = openings.ready(key)
+        line = ws.openings.ready(key)
         if line is None or line.voice != voice_id:
             logger.info("Opening for the Watch: none (404)")
             return Response(status_code=404)
@@ -423,24 +420,44 @@ def create_app(
     async def websocket_endpoint(websocket: WebSocket):
         # Section 7: refuse a client with too many failed token checks (429),
         # then check the token before the upgrade; reject with HTTP 401.
-        if denied := denial(websocket.headers, websocket.client.host if websocket.client else None, "upgrade"):
+        principal, denied = authenticate_request(
+            websocket.headers, websocket.client.host if websocket.client else None, "upgrade"
+        )
+        if denied is not None:
             await websocket.send_denial_response(denied)
             return
+        assert principal is not None
+        ws = principal.workspace
         await websocket.accept()
         primer.connected()
         session = WireSession(
-            websocket, settings, find_session, tracer, store, answer_ring, runs, recordings, acknowledgments,
-            voicemails, check_ins, openings, call_threads,
+            websocket,
+            settings,
+            find_session_for(principal.user_id),
+            tracer,
+            ws.tool_settings,
+            ws.answer_ring,
+            runs,
+            ws.recordings,
+            acknowledgments,
+            ws.voicemails,
+            ws.check_ins,
+            ws.openings,
+            ws.call_threads,
+            user_id=principal.user_id,
+            device_id=principal.device_id,
         )
         sessions.add(session)
-        logger.info(f"Session {session.session_id}: connected (profile {settings.profile.name})")
+        logger.info(
+            f"Session {session.session_id}: connected (user {principal.user_id}, profile {settings.profile.name})"
+        )
         try:
             await session.run()
         finally:
             sessions.discard(session)
             # The next voicemail speaks in the voice of the last call.
             if session.voice is not None and not session.handed_over:
-                voicemails.last_voice = session.voice
+                ws.voicemails.last_voice = session.voice
 
     return app
 
@@ -508,6 +525,9 @@ class WatchTalkServer(uvicorn.Server):
         await self._app.state.check_ins.stop()
         await self._app.state.chat.close()
         await self._app.state.ringer.close()
+        if hasattr(self._app.state, "tenants"):
+            for ws in self._app.state.tenants.all_workspaces():
+                await ws.close()
         await super().shutdown(sockets)
         # The sessions' runs are sent after their summaries; let them finish.
         if self._app.state.runs is not None:

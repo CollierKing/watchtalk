@@ -23,6 +23,11 @@ from watchtalk_server.domains import HINTS as DOMAIN_HINTS
 from watchtalk_server.domains import READ_ONLY as DOMAIN_READ_ONLY
 from watchtalk_server.domains import REPLY_HINTS as DOMAIN_REPLY_HINTS
 from watchtalk_server.domains import TOOLS as DOMAIN_TOOLS
+from watchtalk_server.eluvix import CUES as ELUVIX_CUES
+from watchtalk_server.eluvix import HINTS as ELUVIX_HINTS
+from watchtalk_server.eluvix import READ_ONLY as ELUVIX_READ_ONLY
+from watchtalk_server.eluvix import REPLY_HINTS as ELUVIX_REPLY_HINTS
+from watchtalk_server.eluvix import TOOLS as ELUVIX_TOOLS
 from watchtalk_server.meals import HINTS as MEAL_HINTS
 from watchtalk_server.meals import delete_meal, list_meals, log_meal, meal_summary, move_meal
 from watchtalk_server.todos import HINTS as TODO_HINTS
@@ -48,7 +53,7 @@ TOOLS: dict[str, BaseTool] = {
     t.name: t
     for t in (
         log_meal, list_meals, delete_meal, move_meal, meal_summary, *WORKOUT_TOOLS, *TODO_TOOLS, *WEATHER_TOOLS,
-        *WIKIPEDIA_TOOLS, *CHORE_TOOLS, *DOMAIN_TOOLS,
+        *WIKIPEDIA_TOOLS, *CHORE_TOOLS, *DOMAIN_TOOLS, *ELUVIX_TOOLS,
     )  # fmt: skip
 }
 
@@ -63,6 +68,7 @@ HINTS: dict[str, str] = {
     **WIKIPEDIA_HINTS,
     **CHORE_HINTS,
     **DOMAIN_HINTS,
+    **ELUVIX_HINTS,
 }
 
 
@@ -89,6 +95,7 @@ CUES: dict[str, str] = {
     "change_chore": WORKING_CUE,
     "chore_status": CHECKING_CUE,
     "check_domains": CHECKING_CUE,
+    **ELUVIX_CUES,
 }
 
 
@@ -99,6 +106,7 @@ REPLY_HINTS: dict[str, str | Callable[[str], str]] = {
     **WIKIPEDIA_REPLY_HINTS,
     **CHORE_REPLY_HINTS,
     **DOMAIN_REPLY_HINTS,
+    **ELUVIX_REPLY_HINTS,
 }
 
 
@@ -106,7 +114,7 @@ REPLY_HINTS: dict[str, str | Callable[[str], str]] = {
 # (`agent.TOOL_RETRIES`). A tool that writes stays out, so nothing is saved twice.
 READ_ONLY: set[str] = {
     "list_meals", "meal_summary", "list_todos", *WORKOUT_READ_ONLY, *WEATHER_READ_ONLY,
-    *WIKIPEDIA_READ_ONLY, *CHORE_READ_ONLY, *DOMAIN_READ_ONLY,
+    *WIKIPEDIA_READ_ONLY, *CHORE_READ_ONLY, *DOMAIN_READ_ONLY, *ELUVIX_READ_ONLY,
 }  # fmt: skip
 
 

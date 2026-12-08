@@ -52,6 +52,8 @@ MAX_VOICE_ID_LENGTH = 64
 MAX_CALL_ID_LENGTH = 64
 # Section 6.5: longest `options.voicemail_id` (a voicemail being called back about, section 6.14).
 MAX_VOICEMAIL_ID_LENGTH = 64
+# Optional Eluvix Switchyard tier override in `options.tier`.
+MAX_TIER_LENGTH = 64
 
 CLIENT_TYPES = {"session.start", "session.end", "voice.set"}
 CLIENT_END_REASONS = {"user_hangup", "client_error"}
@@ -187,6 +189,17 @@ def transcript(role: str, text: str, final: bool) -> dict[str, Any]:
     return _message("transcript", role=role, text=text, final=final)
 
 
+def agent_route(upstream: str, model: str, tier: str, local: bool, cost_usd: float) -> dict[str, Any]:
+    return _message(
+        "agent.route",
+        upstream=upstream,
+        model=model,
+        tier=tier,
+        local=local,
+        cost_usd=round(cost_usd, 6),
+    )
+
+
 def session_end(reason: str) -> dict[str, Any]:
     assert reason in ("client_requested", "agent_ended", "max_duration", "server_shutdown", "error")
     return _message("session.end", reason=reason)
@@ -227,6 +240,8 @@ class StartRequest:
     acknowledged: bool = False
     # `options.opening_played`: the Watch played the ring's or call back's prepared first line (section 6.17).
     opening_played: bool = False
+    # `options.tier`: optional Eluvix Switchyard virtual tier override.
+    tier: str | None = None
 
 
 def text_too_large(text: str) -> bool:
@@ -310,6 +325,9 @@ def parse_start(message: dict[str, Any]) -> StartRequest:
     opening_played = options.get("opening_played", False)
     if not isinstance(acknowledged, bool) or not isinstance(opening_played, bool):
         raise ProtocolError("invalid_message")
+    tier = options.get("tier")
+    if tier is not None and not (isinstance(tier, str) and 0 < len(tier) <= MAX_TIER_LENGTH):
+        raise ProtocolError("invalid_message")
 
     # Client info is informational: keep short string values only.
     info = {
@@ -327,6 +345,7 @@ def parse_start(message: dict[str, Any]) -> StartRequest:
         voicemail_id=voicemail_id,
         acknowledged=acknowledged,
         opening_played=opening_played,
+        tier=tier,
     )
 
 

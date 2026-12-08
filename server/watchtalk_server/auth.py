@@ -85,8 +85,11 @@ def client_key(headers, peer_host: str | None) -> str:
     """The client address the limit is keyed by.
 
     Cloudflare's edge sets `CF-Connecting-IP` on requests through the tunnel
-    and overwrites any value the client sent. The server binds loopback, so
-    every other request comes from a local proxy (`tailscale serve`) or a local
-    process, and is keyed by the socket peer.
+    and overwrites any value the client sent. When the proxy sits on loopback
+    (such as Axonwall's Caddy edge), `X-Real-IP` also identifies the caller.
     """
+    if peer_host in (None, "127.0.0.1", "::1", "testclient"):
+        forwarded = headers.get("cf-connecting-ip") or headers.get("x-real-ip")
+        if forwarded:
+            return forwarded
     return headers.get("cf-connecting-ip") or peer_host or "unknown"

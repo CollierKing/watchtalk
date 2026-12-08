@@ -60,6 +60,7 @@ def test_every_route_of_the_app_is_known_to_the_check():
     own = {
         "/healthz", "/voices", "/voices/{voice_id}/sample", "/voices/{voice_id}/acknowledgment", "/voices/{voice_id}/opening", "/push/voip", "/push/alert", "/calls",
         "/calls/{call_id}/missed", "/voicemail", "/voicemails", "/voicemail/{voicemail_id}/audio", "/voicemail/{voicemail_id}", "/ws",
+        "/pair", "/api/admin/users", "/api/admin/users/{user_id}", "/api/admin/users/{user_id}/devices", "/api/admin/users/{user_id}/devices/{device_id}", "/api/admin/pairings",
     }
     app = create_app(load_settings(BASE_ENV))
     for route in app.routes:

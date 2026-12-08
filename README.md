@@ -20,6 +20,7 @@ WatchTalkIntents/     Siri INStartCallIntent extension
 WatchTalkWidgets/     Complication and Smart Stack widget
 Shared/               Code compiled into the app and both extensions
 Config/               xcconfigs, Info.plists, entitlements, export options
+wearos/               Standalone Wear OS app (Kotlin, Compose for Wear OS)
 server/               Pipecat voice agent server, web app, evals
 docs/                 SPEC.md (design), DEVICE_TESTING.md (physical-Watch checks)
 scripts/              Release and TestFlight upload scripts, Simulator capture
@@ -197,6 +198,7 @@ The Watch app and the server are released the same way. Ask an agent to
 | --- | --- | --- | --- |
 | `server` | `server/pyproject.toml` | `server/CHANGELOG.md` | `server.yml` |
 | `watchos` | `Config/Base.xcconfig` | `CHANGELOG.md` | `testflight.yml` |
+| `wearos` | `wearos/gradle.properties` | `wearos/CHANGELOG.md` | `wearos.yml` |
 
 - Versions follow [SemVer](https://semver.org/spec/v2.0.0.html); changelogs
   follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A pull
@@ -251,7 +253,10 @@ for screenshots or video of the app in the watchOS Simulator. Runs go to
 ## Server
 
 The Pipecat server is in [`server/`](server/README.md): setup, provider
-profiles, the WAV test client, and how the Watch reaches it over `wss://`.
+profiles (including local MLX/Ollama and the sovereign
+[Eluvix](server/README.md#eluvix-profile) Switchyard gateway), the WAV test
+client, and how Watch clients reach it over `wss://`. See
+[`wearos/`](wearos/README.md) for the standalone Wear OS client.
 
 ```sh
 cd server && uv sync --frozen && cp .env.example .env && uv run watchtalk-server

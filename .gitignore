@@ -17,6 +17,13 @@ Config/Signing.local.xcconfig
 # Local server address and tokens for the Watch build
 Config/Server.local.xcconfig
 
+# Wear OS / Gradle
+.gradle/
+wearos/local.properties
+wearos/server.local.properties
+*.jks
+*.keystore
+
 # macOS
 .DS_Store
 

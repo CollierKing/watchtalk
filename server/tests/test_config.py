@@ -57,7 +57,7 @@ def test_unknown_or_unsafe_profile_name():
 
 
 def test_profiles_never_contain_keys():
-    for name in ("local", "fake"):
+    for name in ("local", "fake", "eluvix"):
         profile = load_profile(name)
         text = str(profile.sections)
         assert "sk-" not in text and "api_key" not in text

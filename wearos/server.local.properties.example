@@ -1,0 +1,9 @@
+# Optional pre-filled server settings for private builds (git-ignored as server.local.properties).
+# Mirrors Config/Server.local.xcconfig.example for watchOS.
+WATCHTALK_SERVER_URL=wss://agent.example.com/ws
+WATCHTALK_SERVER_TOKEN=<token>
+
+# Optional Cloudflare Tunnel route behind Access (enter both Access values or neither):
+WATCHTALK_TUNNEL_URL=wss://tunnel.example.com/ws
+WATCHTALK_ACCESS_CLIENT_ID=<client-id>
+WATCHTALK_ACCESS_CLIENT_SECRET=<client-secret>

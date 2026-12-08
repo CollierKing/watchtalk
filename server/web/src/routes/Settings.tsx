@@ -16,6 +16,7 @@ import { queryKeys } from "../lib/query-keys.ts";
 import {
   callsLeft,
   callsToRecord,
+  eluvixTierItems,
   formFromSettings,
   secondsText,
   settingsPayload,
@@ -41,6 +42,7 @@ const SECTIONS = [
   { id: "time-zone", title: "Time zone" },
   { id: "weather", title: "Weather" },
   { id: "chores", title: "Chores" },
+  { id: "eluvix", title: "Eluvix" },
   { id: "tools", title: "Tools" },
   { id: "check-in-calls", title: "Scheduled calls" },
   { id: "voice-recordings", title: "Voice recordings" },
@@ -361,6 +363,16 @@ function SettingsView({ data }: { data: SettingsData }) {
             />
           </Panel>
 
+          <EluvixPanel
+            data={data}
+            url={form.eluvix_url}
+            apiKey={form.eluvix_api_key}
+            clearApiKey={form.clear_eluvix_api_key}
+            tier={form.eluvix_tier}
+            memoryOn={form.eluvix_memory_on}
+            onChange={(change) => set(change)}
+          />
+
           <Panel id="tools" title="Tools" note={data.tools.length ? `${form.tools.length} of ${data.tools.length} on` : undefined}>
             <p className="form-help">What WatchTalk may do during a call. Turn one off and WatchTalk cannot use it.</p>
             {data.tools.length ? (
@@ -388,5 +400,108 @@ function SettingsView({ data }: { data: SettingsData }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function EluvixPanel({
+  data,
+  url,
+  apiKey,
+  clearApiKey,
+  tier,
+  memoryOn,
+  onChange,
+}: {
+  data: SettingsData;
+  url: string;
+  apiKey: string;
+  clearApiKey: boolean;
+  tier: string;
+  memoryOn: boolean;
+  onChange: (change: Partial<ReturnType<typeof formFromSettings>>) => void;
+}) {
+  const statusQuery = useQuery({
+    queryKey: queryKeys.eluvixStatus.all,
+    queryFn: api.eluvixStatus,
+    enabled: false,
+    retry: false,
+  });
+
+  const statusNote = statusQuery.data
+    ? statusQuery.data.reachable
+      ? statusQuery.data.local_zero_cost
+        ? "Live · $0.00 local"
+        : "Live · Cloud"
+      : "Unreachable"
+    : data.eluvix_key_set || data.eluvix_env_set
+      ? "Configured"
+      : undefined;
+
+  return (
+    <Panel id="eluvix" title="Eluvix" note={statusNote}>
+      <p className="form-help">
+        Route voice turns, speech-to-text, text-to-speech, and thread summaries through Eluvix Switchyard and T5-gated sovereign memory.
+      </p>
+      <Input
+        label="Gateway URL"
+        description="Use https://127.0.0.1:3588 (never localhost:3588) or your Eluvix tailnet address."
+        type="url"
+        value={url}
+        onChange={(event) => onChange({ eluvix_url: event.target.value })}
+        placeholder="https://127.0.0.1:3588"
+        spellCheck={false}
+        autoCapitalize="off"
+      />
+      <Input
+        label="API key"
+        description={
+          data.eluvix_key_set
+            ? "An elx_ key is saved. It is never shown."
+            : data.eluvix_env_set
+              ? "Using WATCHTALK_ELUVIX_API_KEY from .env unless overridden here."
+              : "Optional scoped elx_ key."
+        }
+        type="password"
+        value={apiKey}
+        onChange={(event) => onChange({ eluvix_api_key: event.target.value })}
+        autoComplete="new-password"
+        disabled={clearApiKey}
+        placeholder={data.eluvix_key_set ? "Leave empty to keep the saved key" : "elx_..."}
+      />
+      {data.eluvix_key_set ? (
+        <Checkbox
+          label="Remove the saved Eluvix API key"
+          checked={clearApiKey}
+          onCheckedChange={(on) => onChange({ clear_eluvix_api_key: on, eluvix_api_key: "" })}
+        />
+      ) : null}
+      <Select
+        label="Switchyard routing tier"
+        items={eluvixTierItems(data.eluvix_tiers)}
+        value={tier}
+        onValueChange={(value) => onChange({ eluvix_tier: value ?? tier })}
+      />
+      <Checkbox
+        label="Sync conversation thread summaries to Eluvix sovereign memory"
+        checked={memoryOn}
+        onCheckedChange={(on) => onChange({ eluvix_memory_on: on })}
+      />
+      <div className="record-bar">
+        <Button type="button" variant="secondary" loading={statusQuery.isFetching} onClick={() => void statusQuery.refetch()}>
+          Check gateway
+        </Button>
+        {statusQuery.data ? (
+          <span className="record-state">
+            {statusQuery.data.reachable
+              ? `${statusQuery.data.model_count} models · ${statusQuery.data.chosen_model ?? statusQuery.data.chosen_upstream ?? "auto"}${
+                  statusQuery.data.local_zero_cost ? " ($0.00 local)" : ""
+                }${statusQuery.data.memory_provider ? ` · memory: ${statusQuery.data.memory_provider}` : ""}`
+              : statusQuery.data.error ?? "Gateway unreachable"}
+          </span>
+        ) : statusQuery.error ? (
+          <span className="save-error">{statusQuery.error.message}</span>
+        ) : null}
+      </div>
+    </Panel>
   );
 }

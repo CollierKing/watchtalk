@@ -26,6 +26,8 @@ MAX_VOICES = 40
 MAX_VOICE_FIELD_LENGTH = 64
 # Section 8.5: the `[llm]` service that runs the agent, and its limits.
 AGENT_SERVICE = "ollama-agent"
+ELUVIX_AGENT_SERVICE = "eluvix-agent"
+AGENT_SERVICES = (AGENT_SERVICE, ELUVIX_AGENT_SERVICE)
 DEFAULT_TOOL_TIMEOUT_SECONDS = 10
 MAX_TOOL_TIMEOUT_SECONDS = 60
 DEFAULT_MAX_MODEL_CALLS = 4
@@ -40,6 +42,7 @@ DEFAULT_MLFLOW_EXPERIMENT = "watchtalk"
 DEFAULT_MLFLOW_SESSIONS_EXPERIMENT = "watchtalk-sessions"
 # Section 8.7: the settings page's store, next to `.env` (git-ignored).
 SETTINGS_FILE = SERVER_ROOT / "settings.local.json"
+DEFAULT_TENANTS_DIR = Path.home() / ".local" / "state" / "watchtalk" / "tenants"
 
 
 class ConfigError(Exception):
@@ -162,8 +165,8 @@ def _parse_voices(name: str, data: dict[str, Any]) -> tuple[list[Voice], str | N
 
 
 def _check_agent(name: str, kind: str, llm: Any):
-    """`[llm] service = "ollama-agent"` (section 8.5): known tools, sane limits, a model."""
-    if not isinstance(llm, dict) or llm.get("service") != AGENT_SERVICE:
+    """`[llm] service = "ollama-agent" | "eluvix-agent"` (section 8.5): known tools, sane limits, a model."""
+    if not isinstance(llm, dict) or llm.get("service") not in AGENT_SERVICES:
         return
     if kind != "pipeline":
         raise ConfigError(f"Profile {name}: the agent needs kind = \"pipeline\"")
@@ -227,11 +230,15 @@ class Settings:
     check_in_state: Path | None = None
     # the chat thread's database; None is the default file.
     chat_db: Path | None = None
+    # Multi-tenant user workspaces & devices (VoxNexus); None uses DEFAULT_TENANTS_DIR.
+    tenants_dir: Path | None = None
+    # Control-plane bearer token for `/api/admin/*` (VoxNexus); None turns `/api/admin/*` off.
+    admin_token: str | None = field(default=None, repr=False)
 
     @property
     def profile_tools(self) -> list[str]:
         llm = self.profile.section("llm")
-        return list(llm.get("tools", [])) if llm.get("service") == AGENT_SERVICE else []
+        return list(llm.get("tools", [])) if llm.get("service") in AGENT_SERVICES else []
 
 
 def _optional_path(env: dict[str, str], key: str) -> Path | None:
@@ -283,6 +290,18 @@ def parse_http_url(env: dict[str, str], key: str) -> str | None:
     return url.rstrip("/")
 
 
+def parse_admin_token(raw: str) -> str | None:
+    token = raw.strip()
+    if not token:
+        return None
+    if len(token) < MIN_TOKEN_LENGTH or any(ch.isspace() for ch in token):
+        raise ConfigError(
+            f"WATCHTALK_ADMIN_TOKEN must be at least {MIN_TOKEN_LENGTH} non-whitespace characters "
+            "(use `openssl rand -base64 32`)"
+        )
+    return token
+
+
 def load_settings(env: dict[str, str] | None = None) -> Settings:
     from watchtalk_server.push import load_apns_settings
 
@@ -313,4 +332,6 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         voicemail_store=_optional_path(env, "WATCHTALK_VOICEMAIL_STORE"),
         check_in_state=_optional_path(env, "WATCHTALK_CHECK_IN_STATE"),
         chat_db=_optional_path(env, "WATCHTALK_CHAT_DB"),
+        tenants_dir=_optional_path(env, "WATCHTALK_TENANTS_DIR"),
+        admin_token=parse_admin_token(env.get("WATCHTALK_ADMIN_TOKEN", "")),
     )

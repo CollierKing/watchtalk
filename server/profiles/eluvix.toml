@@ -1,0 +1,87 @@
+# Sovereign Eluvix pipeline: Watch audio -> Eluvix STT -> Switchyard Agent -> Eluvix TTS -> Watch audio.
+# No provider secrets in git; configure WATCHTALK_ELUVIX_URL / WATCHTALK_ELUVIX_API_KEY in .env or dashboard Settings.
+kind = "pipeline"
+system_prompt_file = "prompts/agent.md"
+greeting = false
+acknowledgment = true
+max_duration_seconds = 1800
+allow_transcripts = false
+
+default_voice = "af_heart"
+voices = [
+  { id = "af_heart", name = "Heart (US)" },
+  { id = "af_alloy", name = "Alloy (US)" },
+  { id = "af_aoede", name = "Aoede (US)" },
+  { id = "af_bella", name = "Bella (US)" },
+  { id = "af_jessica", name = "Jessica (US)" },
+  { id = "af_kore", name = "Kore (US)" },
+  { id = "af_nicole", name = "Nicole (US)" },
+  { id = "af_nova", name = "Nova (US)" },
+  { id = "af_river", name = "River (US)" },
+  { id = "af_sarah", name = "Sarah (US)" },
+  { id = "af_sky", name = "Sky (US)" },
+  { id = "am_adam", name = "Adam (US)" },
+  { id = "am_echo", name = "Echo (US)" },
+  { id = "am_eric", name = "Eric (US)" },
+  { id = "am_fenrir", name = "Fenrir (US)" },
+  { id = "am_liam", name = "Liam (US)" },
+  { id = "am_michael", name = "Michael (US)" },
+  { id = "am_onyx", name = "Onyx (US)" },
+  { id = "am_puck", name = "Puck (US)" },
+  { id = "am_santa", name = "Santa (US)" },
+  { id = "bf_alice", name = "Alice (UK)" },
+  { id = "bf_emma", name = "Emma (UK)" },
+  { id = "bf_isabella", name = "Isabella (UK)" },
+  { id = "bf_lily", name = "Lily (UK)" },
+  { id = "bm_daniel", name = "Daniel (UK)" },
+  { id = "bm_fable", name = "Fable (UK)" },
+  { id = "bm_george", name = "George (UK)" },
+  { id = "bm_lewis", name = "Lewis (UK)" },
+]
+
+[stt]
+service = "eluvix"
+[stt.settings]
+model = "auto"
+
+[llm]
+service = "eluvix-agent"
+tools = [
+  "log_meal",
+  "list_meals",
+  "delete_meal",
+  "move_meal",
+  "meal_summary",
+  "log_workout",
+  "list_workouts",
+  "delete_workout",
+  "workout_summary",
+  "add_todo",
+  "complete_todo",
+  "list_todos",
+  "weather",
+  "wikipedia",
+  "log_chore",
+  "change_chore",
+  "chore_status",
+  "check_domains",
+  "remember_fact",
+  "recall_memory",
+  "ask_eluvix",
+  "eluvix_status",
+]
+tool_timeout_seconds = 15
+max_model_calls = 4
+tool_cue_after_ms = 1500
+
+[llm.params]
+base_url = "https://127.0.0.1:3588"
+model = "auto"
+max_tokens = 512
+reasoning = false
+
+[tts]
+service = "eluvix"
+opening_clauses = true
+[tts.settings]
+model = "kokoro"

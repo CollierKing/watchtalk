@@ -532,6 +532,17 @@ def test_voice_list_over_http(server):
         "voices": [{"id": "low", "name": "Low chime"}, {"id": "high", "name": "High chime"}],
         "voice": "low",
         "samples": True,
+        "eluvix": {
+            "enabled": False,
+            "tier": "auto",
+            "tiers": [
+                "auto",
+                "eluvix/fast-local",
+                "eluvix/code-specialist",
+                "eluvix/heavy-reasoning",
+                "eluvix/frontier-verified",
+            ],
+        },
     }
 
 

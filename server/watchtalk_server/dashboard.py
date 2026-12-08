@@ -19,6 +19,7 @@ a route cannot forget the check.
 
 import asyncio
 import json
+import os
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -42,6 +43,7 @@ from watchtalk_server.call_quality import (
     weekly,
 )
 from watchtalk_server.config import SERVER_ROOT
+from watchtalk_server.eluvix import ELUVIX_TIERS, normalize_eluvix_url, probe_eluvix_status, resolve_eluvix
 from watchtalk_server.recordings import Recordings
 from watchtalk_server.sheets import GoogleAuth, spreadsheet_id
 from watchtalk_server.tool_settings import (
@@ -97,8 +99,11 @@ def covered(path: str) -> bool:
     """Whether a path belongs to the web app.
 
     `/calls` and `/calls/<call_id>/missed` (section 6.14) are the Watch-token
-    API; any other `/calls/...` path is a page.
+    API; `/api/admin` is the bearer-protected VoxNexus control-plane API; any
+    other `/calls/...` or `/api/...` path belongs to the web dashboard.
     """
+    if path == "/api/admin" or path.startswith("/api/admin/"):
+        return False
     first = path.strip("/").partition("/")[0]
     if first == "calls":
         return path != "/calls" and MISSED_PATH.fullmatch(path) is None
@@ -283,6 +288,13 @@ def add_dashboard(
         await asyncio.to_thread(recordings.delete_all)
         return reply(await asyncio.to_thread(recordings_view, store, recordings))
 
+    # MARK: Eluvix
+
+    @app.get(API + "/eluvix/status")
+    async def get_eluvix_status():
+        eluvix = resolve_eluvix(os.environ, store.current)
+        return reply(await probe_eluvix_status(eluvix))
+
     @app.api_route(API + "/{path:path}", methods=["GET", "HEAD", "PUT", "POST", "PATCH", "DELETE"])
     async def no_such_api(path: str):
         return reply({"error": "Not found."}, 404)
@@ -373,6 +385,15 @@ def settings_view(store: ToolSettingsStore, acknowledgments: "Acknowledgments | 
             "cue_after_ms": list(CUE_AFTER_RANGE_MS),
             "unheard_timeout_ms": list(UNHEARD_TIMEOUT_RANGE_MS),
         },
+        "eluvix_url": current.eluvix_url,
+        "eluvix_key_set": current.eluvix_api_key is not None,
+        "eluvix_env_set": bool(
+            os.environ.get("WATCHTALK_ELUVIX_URL", "").strip()
+            or os.environ.get("WATCHTALK_ELUVIX_API_KEY", "").strip()
+        ),
+        "eluvix_tier": current.eluvix_tier or "auto",
+        "eluvix_tiers": list(ELUVIX_TIERS),
+        "eluvix_memory_on": current.eluvix_memory_on,
     }
 
 
@@ -396,6 +417,17 @@ def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
     token = None if form.get("clear_healthsync_token") is True else (
         one("healthsync_token") or store.current.healthsync_token
     )
+    eluvix_memory_on = form.get("eluvix_memory_on", store.current.eluvix_memory_on)
+    if not isinstance(eluvix_memory_on, bool):
+        raise SettingsError("eluvix_memory_on must be true or false.")
+    eluvix_key = None if form.get("clear_eluvix_api_key") is True else (
+        one("eluvix_api_key") or store.current.eluvix_api_key
+    )
+    raw_eluvix_url = one("eluvix_url") if "eluvix_url" in form else store.current.eluvix_url
+    eluvix_url = normalize_eluvix_url(raw_eluvix_url) if raw_eluvix_url else None
+    eluvix_tier = one("eluvix_tier") if "eluvix_tier" in form else store.current.eluvix_tier
+    if eluvix_tier == "auto" and "eluvix_tier" in form and store.current.eluvix_tier is None:
+        eluvix_tier = None
     return store.check(
         ToolSettings(
             notes_file=notes_file(one("notes_file") or ""),
@@ -416,6 +448,10 @@ def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
             turn_wait_ms=_ms(form, "turn_wait_ms"),
             cue_after_ms=_ms(form, "cue_after_ms"),
             unheard_timeout_ms=_ms(form, "unheard_timeout_ms"),
+            eluvix_url=eluvix_url,
+            eluvix_api_key=eluvix_key,
+            eluvix_tier=eluvix_tier,
+            eluvix_memory_on=eluvix_memory_on,
         )
     )
 

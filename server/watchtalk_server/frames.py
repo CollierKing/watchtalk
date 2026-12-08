@@ -30,3 +30,14 @@ class ModelCallFrame(SystemFrame):
     """
 
     stats: dict[str, float]
+
+
+@dataclass
+class RouteInfoFrame(SystemFrame):
+    """Content-free Switchyard routing telemetry emitted when Eluvix answers a model turn."""
+
+    upstream: str
+    model: str
+    tier: str
+    local: bool
+    cost_usd: float

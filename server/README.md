@@ -35,6 +35,7 @@ this Mac; there are no hosted-provider profiles or keys.
 | Profile | Kind | Pipeline |
 | --- | --- | --- |
 | `local` | `pipeline` | MLX Whisper STT -> Ollama agent with tools (`qwen3.6:35b-mlx`) -> Kokoro TTS, Silero VAD + Smart Turn. See [Local profile](#local-profile) and [Agent and tools](#agent-and-tools) |
+| `eluvix` | `pipeline` | Sovereign Eluvix gateway (`/api/v1/audio/transcriptions` -> Switchyard `EluvixChatModel` + tools & memory -> `/api/v1/audio/speech`), Silero VAD + Smart Turn. See [Eluvix profile](#eluvix-profile) |
 | `fake` | `fake` | **Development and tests only.** Silero VAD; answers each turn with a 3 s chime. No network |
 
 A profile sets `kind`, `system_prompt_file` (here `prompts/agent.md`),
@@ -124,6 +125,28 @@ Measured on an M1 Ultra (128 GB) on 2026-11-16, test client over
 | Ollama `qwen3.6:35b-mlx`, first token | 90–540 ms, about 110 ms typical (`gemma4:12b-mlx`: about 190 ms) |
 | Kokoro, one sentence | 0.5 s |
 | Server `first_audio_ms`, end of speech to first reply audio | p50 1255 ms, p90 2054 ms over 5 turns, including a barge-in |
+
+## Eluvix profile
+
+`WATCHTALK_PROFILE=eluvix` routes STT, TTS, LLM inference, and long-term
+memory through a local or tailnet [Eluvix Sovereign AI OS](https://127.0.0.1:3588)
+Switchyard gateway (`profiles/eluvix.toml`), keeping zero-cost local inference by
+default (`auto` / `eluvix/fast-local`) while enabling specialist escalation and
+T5-gated episodic memory.
+
+- Configure `WATCHTALK_ELUVIX_URL` (always use `127.0.0.1`, never `localhost`, to
+  avoid HTTP 301 redirects on POST requests) and `WATCHTALK_ELUVIX_API_KEY` in
+  `.env` or on the dashboard's Settings page.
+- Enables four sovereign tools alongside all workspace tools: `remember_fact`,
+  `recall_memory`, `ask_eluvix`, and `eluvix_status`, plus automatic thread summary
+  sync to `/api/v1/memory` when Eluvix memory sync is enabled.
+- Supports per-call routing tier overrides via `session.start` `options.tier`
+  (selected on Wear OS under Settings > Agent > Routing Tier) and emits live
+  `agent.route` frames (`upstream`, `model`, `tier`, `local`, `cost_usd`).
+- For multi-user deployments with [VoxNexus](../voxnexus/README.md), Headscale,
+  and Axonwall OpenLDAP, set `WATCHTALK_TENANTS_DIR` and
+  `WATCHTALK_ADMIN_TOKEN`: each paired Watch receives a SHA-256 hashed bearer
+  token bound to its own isolated workspace and scoped Eluvix `elx_` key.
 
 ## Agent and tools
 

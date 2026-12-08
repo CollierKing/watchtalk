@@ -6,6 +6,7 @@ protocol, so switching profile never changes what the Watch sees.
 """
 
 import importlib
+import inspect
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -17,10 +18,11 @@ from pipecat.processors.frame_processor import FrameProcessor
 from pipecat.transports.base_transport import BaseTransport
 
 from watchtalk_server.config import (
-    AGENT_SERVICE,
+    AGENT_SERVICES,
     DEFAULT_MAX_MODEL_CALLS,
     DEFAULT_TOOL_CUE_AFTER_MS,
     DEFAULT_TOOL_TIMEOUT_SECONDS,
+    ELUVIX_AGENT_SERVICE,
     ConfigError,
     Profile,
 )
@@ -38,9 +40,15 @@ if TYPE_CHECKING:
 # Provider service classes by profile section and `service` name. Adding a
 # provider Pipecat supports is one entry here plus its pipecat-ai extra.
 SERVICES: dict[str, dict[str, str]] = {
-    "stt": {"whisper-mlx": "watchtalk_server.stt:WhisperMLXSTT"},
+    "stt": {
+        "whisper-mlx": "watchtalk_server.stt:WhisperMLXSTT",
+        "eluvix": "watchtalk_server.eluvix:EluvixSTTService",
+    },
     "llm": {"ollama": "pipecat.services.ollama.llm:OLLamaLLMService"},
-    "tts": {"kokoro": "pipecat.services.kokoro.tts:KokoroTTSService"},
+    "tts": {
+        "kokoro": "pipecat.services.kokoro.tts:KokoroTTSService",
+        "eluvix": "watchtalk_server.eluvix:EluvixTTSService",
+    },
 }
 
 GREETING_INSTRUCTION = "Greet the user in one short sentence."
@@ -96,13 +104,25 @@ def _service_class(section: str, profile: Profile) -> type:
     return getattr(importlib.import_module(module), attr)
 
 
-def _service(section: str, profile: Profile, env: Mapping[str, str], **settings: Any):
+def _service(
+    section: str,
+    profile: Profile,
+    env: Mapping[str, str],
+    tool_settings: "ToolSettings | None" = None,
+    **settings: Any,
+):
     cls = _service_class(section, profile)
     config = profile.section(section)
     merged = {**config.get("settings", {}), **settings}
+    params = dict(config.get("params", {}))
+    sig = inspect.signature(cls.__init__).parameters
+    if "env" in sig:
+        params["env"] = env
+    if "tool_settings" in sig:
+        params["tool_settings"] = tool_settings
     # Every service runs on this Mac and takes no key. `params` holds other
     # constructor arguments, for example an Ollama `base_url`.
-    return cls(**dict(config.get("params", {})), settings=cls.Settings(**merged))
+    return cls(**params, settings=cls.Settings(**merged))
 
 
 # MARK: - Builders
@@ -120,6 +140,8 @@ def build_pipeline(
     opening: Opening | None = None,
     cue_clip: "CueClip | None" = None,
     call_log: Any = None,
+    session_id: str | None = None,
+    tier_override: str | None = None,
 ) -> BuiltPipeline:
     """`voice` is an offered voice id (section 8.3), else the profile's default voice.
 
@@ -138,15 +160,21 @@ def build_pipeline(
     greet = profile.greeting if greet is None else greet
     if profile.kind == "pipeline":
         return _cascade(
-            profile, transport, env, voice, greet, traces, tool_settings, recorder, opening, cue_clip, call_log
+            profile, transport, env, voice, greet, traces, tool_settings, recorder, opening, cue_clip, call_log,
+            session_id, tier_override,
         )
     return _fake(transport, voice, acknowledgment_pieces(profile))
 
 
-def tts_service(profile: Profile, env: Mapping[str, str], voice: str | None = None):
+def tts_service(
+    profile: Profile,
+    env: Mapping[str, str],
+    voice: str | None = None,
+    tool_settings: "ToolSettings | None" = None,
+):
     """The profile's TTS service on its own, speaking in `voice` (voice samples, section 6.12)."""
     voice = profile.choose_voice(voice)
-    tts = _service("tts", profile, env, **({"voice": voice} if voice else {}))
+    tts = _service("tts", profile, env, tool_settings=tool_settings, **({"voice": voice} if voice else {}))
     tts.add_text_transformer(spoken_domains)
     return tts
 
@@ -172,18 +200,21 @@ def voice_frames(voice: str, preview: bool) -> list[Frame]:
 
 def _cascade(
     profile, transport, env, voice, greet, traces=None, tool_settings=None, recorder=None, opening=None, cue_clip=None,
-    call_log=None,
+    call_log=None, session_id=None, tier_override=None,
 ) -> BuiltPipeline:
     from pipecat.audio.vad.silero import SileroVADAnalyzer
     from pipecat.processors.aggregators.llm_context import LLMContext
     from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
 
-    stt = _service("stt", profile, env)
-    if profile.section("llm").get("service") == AGENT_SERVICE:
-        llm = agent_service(profile, traces, tool_settings, cue_clip, opening.check_in if opening else None, call_log)
+    stt = _service("stt", profile, env, tool_settings=tool_settings)
+    if profile.section("llm").get("service") in AGENT_SERVICES:
+        llm = agent_service(
+            profile, traces, tool_settings, cue_clip, opening.check_in if opening else None, call_log,
+            session_id=session_id, tier_override=tier_override,
+        )
     else:
-        llm = _service("llm", profile, env, system_instruction=profile.system_prompt)
-    tts = tts_service(profile, env, voice)
+        llm = _service("llm", profile, env, tool_settings=tool_settings, system_instruction=profile.system_prompt)
+    tts = tts_service(profile, env, voice, tool_settings=tool_settings)
     context = LLMContext()
     user, assistant = LLMContextAggregatorPair(context, user_params=user_params(SileroVADAnalyzer(), tool_settings))
     # The recorder sees the uplink before STT, and the VAD's start and stop as they are broadcast upstream;
@@ -243,14 +274,42 @@ def acknowledgment_pieces(profile: Profile) -> list[FrameProcessor]:
     return [AcknowledgmentPlayer()]
 
 
-def agent_model(profile: Profile):
-    """The agent's chat model: `[llm.params]` are `ChatOllama` arguments (Ollama's native API)."""
-    from langchain_ollama import ChatOllama
-
+def agent_model(
+    profile: Profile,
+    tool_settings: "ToolSettings | None" = None,
+    session_id: str | None = None,
+    tier_override: str | None = None,
+):
+    """The agent's chat model: `ChatOllama` or `EluvixChatModel` depending on `[llm].service`."""
     from watchtalk_server.toolkit import slim_tools_model
 
+    llm = profile.section("llm")
+    params = dict(llm.get("params", {}))
+    if llm.get("service") == ELUVIX_AGENT_SERVICE:
+        from watchtalk_server.eluvix import EluvixChatModel, resolve_eluvix
+
+        eluvix = resolve_eluvix(
+            tool_settings=tool_settings,
+            base_url=params.get("base_url"),
+            model=params.get("model"),
+            tier_override=tier_override,
+        )
+        return slim_tools_model(EluvixChatModel)(
+            base_url=eluvix.base_url,
+            model=eluvix.tier,
+            api_key=eluvix.api_key,
+            max_tokens=params.get("max_tokens", 512),
+            temperature=params.get("temperature"),
+            reasoning=bool(params.get("reasoning", False)),
+            session_id=session_id,
+            skip_memory=not eluvix.memory_on,
+            verify_tls=eluvix.verify_tls,
+        )
+
+    from langchain_ollama import ChatOllama
+
     # Tools are shown to the model with slim schemas; their arguments are still checked in full.
-    return slim_tools_model(ChatOllama)(**profile.section("llm").get("params", {}))
+    return slim_tools_model(ChatOllama)(**params)
 
 
 def agent_tools(profile: Profile, tool_settings: "ToolSettings") -> list["BaseTool"]:
@@ -285,6 +344,8 @@ def agent_service(
     cue_clip: "CueClip | None" = None,
     check_in: Any = None,
     call_log: Any = None,
+    session_id: str | None = None,
+    tier_override: str | None = None,
 ):
     """The agent LLM stage (section 8.5) with the profile's tools, less those turned off (section 8.7).
 
@@ -299,9 +360,10 @@ def agent_service(
     llm = profile.section("llm")
     tool_settings = tool_settings or ToolSettings()
     tools, hints = call_tools(profile, tool_settings)
+    model = agent_model(profile, tool_settings=tool_settings, session_id=session_id, tier_override=tier_override)
     return AgentLLMService(
-        model=agent_model(profile),
-        model_name=llm["params"]["model"],
+        model=model,
+        model_name=getattr(model, "model", None) or llm["params"]["model"],
         tools=tools,
         system_prompt=profile.system_prompt,
         tool_hints=hints,
@@ -331,7 +393,7 @@ def call_timing(profile: Profile, tool_settings: "ToolSettings") -> dict[str, in
     if profile.kind != "pipeline":
         return {}
     timing = {"turn_wait_ms": tool_settings.turn_wait, "unheard_timeout_ms": tool_settings.unheard_timeout}
-    if profile.section("llm").get("service") == AGENT_SERVICE:
+    if profile.section("llm").get("service") in AGENT_SERVICES:
         timing["cue_after_ms"] = cue_after_ms(profile, tool_settings)
     return timing
 
@@ -342,7 +404,7 @@ def cue_lines(profile: Profile) -> list[str]:
     Prepared also when the profile turns the line off: the settings page can turn it on.
     """
     llm = profile.section("llm")
-    if profile.kind != "pipeline" or llm.get("service") != AGENT_SERVICE or not llm.get("tools"):
+    if profile.kind != "pipeline" or llm.get("service") not in AGENT_SERVICES or not llm.get("tools"):
         return []
     from watchtalk_server.agent import DEFAULT_TOOL_CUE
     from watchtalk_server.tools import CUES
