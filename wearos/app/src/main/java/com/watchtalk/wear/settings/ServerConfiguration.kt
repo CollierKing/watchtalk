@@ -185,7 +185,7 @@ data class ServerConfiguration(
             val host = uri.host?.takeIf { it.isNotBlank() } ?: return false
             return when (uri.scheme?.lowercase()) {
                 "wss" -> true
-                "ws" -> host.lowercase() in ALLOWED_WS_LOOPBACKS
+                "ws" -> host.lowercase() in ALLOWED_WS_LOOPBACKS || isMeshHost(host)
                 else -> false
             }
         }

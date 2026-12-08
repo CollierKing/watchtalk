@@ -620,7 +620,7 @@ fun PairWatchScreen(
     api: WatchTalkApiClient,
     onPaired: () -> Unit,
 ) {
-    var gateway by remember { mutableStateOf(settings.gatewayHost.value) }
+    var gateway by remember { mutableStateOf(settings.gatewayHost.value.ifBlank { "watch.axonwall.com" }) }
     var code by remember { mutableStateOf("") }
     var pairing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
