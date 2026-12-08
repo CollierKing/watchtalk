@@ -143,6 +143,10 @@ T5-gated episodic memory.
 - Supports per-call routing tier overrides via `session.start` `options.tier`
   (selected on Wear OS under Settings > Agent > Routing Tier) and emits live
   `agent.route` frames (`upstream`, `model`, `tier`, `local`, `cost_usd`).
+- For multi-user deployments with [VoxNexus](../voxnexus/README.md), Headscale,
+  and Axonwall OpenLDAP, set `WATCHTALK_TENANTS_DIR` and
+  `WATCHTALK_ADMIN_TOKEN`: each paired Watch receives a SHA-256 hashed bearer
+  token bound to its own isolated workspace and scoped Eluvix `elx_` key.
 
 ## Agent and tools
 

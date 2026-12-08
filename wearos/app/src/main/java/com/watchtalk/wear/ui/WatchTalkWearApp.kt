@@ -164,6 +164,15 @@ fun WatchTalkWearApp(container: AppContainer) {
                     onEditRoute = { route -> navController.navigate("route/${route.id}") },
                     onOpenVoicePicker = { navController.navigate(ROUTE_VOICE_PICKER) },
                     onOpenTierPicker = { navController.navigate(ROUTE_TIER_PICKER) },
+                    onOpenPairWatch = { navController.navigate(ROUTE_PAIR_WATCH) },
+                )
+            }
+
+            composable(ROUTE_PAIR_WATCH) {
+                PairWatchScreen(
+                    settings = container.settings,
+                    api = container.api,
+                    onPaired = { navController.popBackStack() },
                 )
             }
 
@@ -223,4 +232,5 @@ private const val ROUTE_CALL = "call"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_VOICE_PICKER = "voice_picker"
 private const val ROUTE_TIER_PICKER = "tier_picker"
+private const val ROUTE_PAIR_WATCH = "pair_watch"
 private const val ROUTE_VOICEMAIL_LIST = "voicemail_list"

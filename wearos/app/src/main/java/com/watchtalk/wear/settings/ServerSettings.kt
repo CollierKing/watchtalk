@@ -3,6 +3,7 @@ package com.watchtalk.wear.settings
 import android.content.Context
 import android.content.SharedPreferences
 import com.watchtalk.wear.network.EluvixCapabilities
+import com.watchtalk.wear.network.PairingRedeemResponse
 import com.watchtalk.wear.protocol.VoiceCatalog
 import com.watchtalk.wear.protocol.VoiceOption
 import java.security.MessageDigest
@@ -63,6 +64,12 @@ class ServerSettings(
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    private val _pairedUser = MutableStateFlow(prefs.getString(KEY_PAIRED_USER))
+    val pairedUser: StateFlow<String?> = _pairedUser.asStateFlow()
+
+    private val _gatewayHost = MutableStateFlow(prefs.getString(KEY_GATEWAY_HOST).orEmpty())
+    val gatewayHost: StateFlow<String> = _gatewayHost.asStateFlow()
+
     fun details(route: ServerRoute): RouteDetails = RouteDetails(
         url = prefs.getString(urlKey(route)).orEmpty(),
         token = secrets.secret(tokenKey(route)).orEmpty(),
@@ -90,6 +97,52 @@ class ServerSettings(
             }
         }
         store(details, route)
+        return null
+    }
+
+    /**
+     * Provisions Headscale Mesh (`TAILNET`) and/or Axonwall WAN Edge (`TUNNEL`) routes
+     * from a 1-step VoxNexus pairing redemption response into Keystore + preferences.
+     */
+    fun applyPairing(resp: PairingRedeemResponse, rawHost: String = ""): ServerConfiguration.LoadError? {
+        val tailnetDetails = resp.tailnetUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+            RouteDetails(url = url, token = resp.token)
+        }
+        val tunnelDetails = resp.tunnelUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+            RouteDetails(
+                url = url,
+                token = resp.token,
+                accessClientId = resp.accessClientId.orEmpty(),
+                accessClientSecret = resp.accessClientSecret.orEmpty(),
+            )
+        }
+        if (tailnetDetails == null && tunnelDetails == null) {
+            return ServerConfiguration.LoadError.MISSING_URL
+        }
+        if (tailnetDetails != null) {
+            val res = tailnetDetails.configuration(ServerRoute.TAILNET)
+            if (res is ServerConfigResult.Failure) return res.error
+        }
+        if (tunnelDetails != null) {
+            val res = tunnelDetails.configuration(ServerRoute.TUNNEL)
+            if (res is ServerConfigResult.Failure) return res.error
+        }
+        if (tailnetDetails != null) {
+            store(tailnetDetails, ServerRoute.TAILNET)
+        }
+        if (tunnelDetails != null) {
+            store(tunnelDetails, ServerRoute.TUNNEL)
+        }
+        setActiveRoute(if (tailnetDetails != null) ServerRoute.TAILNET else ServerRoute.TUNNEL)
+        val cleanUser = resp.userId.trim().ifEmpty { null }
+        _pairedUser.value = cleanUser
+        prefs.putString(KEY_PAIRED_USER, cleanUser)
+        val cleanHost = rawHost.trim()
+        if (cleanHost.isNotEmpty()) {
+            _gatewayHost.value = cleanHost
+            prefs.putString(KEY_GATEWAY_HOST, cleanHost)
+        }
+        _revision.value += 1
         return null
     }
 
@@ -172,6 +225,8 @@ class ServerSettings(
 
     companion object {
         private const val KEY_ACTIVE_ROUTE = "server.activeRoute"
+        private const val KEY_PAIRED_USER = "server.pairedUser"
+        private const val KEY_GATEWAY_HOST = "server.pairingHost"
         private fun fingerprintKey(route: ServerRoute) = "server.${route.id}.importedBuildFingerprint"
         private fun urlKey(route: ServerRoute) = "server.${route.id}.url"
         private fun tokenKey(route: ServerRoute) = "${route.id}.token"

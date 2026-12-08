@@ -70,9 +70,11 @@ fun SettingsScreen(
     onEditRoute: (ServerRoute) -> Unit,
     onOpenVoicePicker: () -> Unit,
     onOpenTierPicker: () -> Unit = {},
+    onOpenPairWatch: () -> Unit = {},
 ) {
     val activeRoute by settings.activeRoute.collectAsState()
     val revision by settings.revision.collectAsState()
+    val pairedUser by settings.pairedUser.collectAsState()
     val selectedVoiceId by voices.selectedVoiceId.collectAsState()
     val catalog by voices.catalog.collectAsState()
     val selectedTier by voices.selectedTier.collectAsState()
@@ -96,6 +98,28 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             state = listState,
         ) {
+            item {
+                ListHeader { Text("Pair Watch") }
+            }
+            item {
+                Chip(
+                    onClick = onOpenPairWatch,
+                    colors = ChipDefaults.primaryChipColors(
+                        backgroundColor = Color(0xFF0A84FF),
+                        contentColor = Color.White,
+                    ),
+                    label = { Text("Pair with Code") },
+                    secondaryLabel = {
+                        Text(
+                            text = pairedUser?.let { "Paired: @$it" } ?: "Enter 6-char VoxNexus code",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             item {
                 ListHeader { Text("Route") }
             }
@@ -589,3 +613,162 @@ fun TierPickerScreen(
         }
     }
 }
+
+@Composable
+fun PairWatchScreen(
+    settings: ServerSettings,
+    api: WatchTalkApiClient,
+    onPaired: () -> Unit,
+) {
+    var gateway by remember { mutableStateOf(settings.gatewayHost.value) }
+    var code by remember { mutableStateOf("") }
+    var pairing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var pendingField by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val listState = rememberScalingLazyListState()
+
+    val remoteInputLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val data = result.data ?: return@rememberLauncherForActivityResult
+        val results: Bundle = RemoteInput.getResultsFromIntent(data) ?: return@rememberLauncherForActivityResult
+        val key = pendingField ?: return@rememberLauncherForActivityResult
+        val entered = results.getCharSequence(key)?.toString()?.trim().orEmpty()
+        when (key) {
+            FIELD_PAIR_GATEWAY -> gateway = entered
+            FIELD_PAIR_CODE -> code = entered.uppercase()
+        }
+        errorMessage = null
+    }
+
+    fun launchInput(fieldKey: String, label: String) {
+        pendingField = fieldKey
+        val extras = Bundle().apply {
+            putBoolean("android.support.wearable.input.extra.DISALLOW_EMOJI", true)
+            putInt("android.support.wearable.input.extra.INPUT_ACTION_TYPE", EditorInfo.IME_ACTION_DONE)
+        }
+        val remoteInput = RemoteInput.Builder(fieldKey)
+            .setLabel(label)
+            .setAllowFreeFormInput(true)
+            .addExtras(extras)
+            .build()
+        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+        RemoteInputIntentHelper.putTitleExtra(intent, label)
+        RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(remoteInput))
+        remoteInputLauncher.launch(intent)
+    }
+
+    Scaffold(
+        timeText = { TimeText() },
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+    ) {
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+        ) {
+            item {
+                ListHeader { Text("Pair Watch") }
+            }
+            item {
+                Chip(
+                    onClick = { launchInput(FIELD_PAIR_GATEWAY, "Gateway (watch.example.com)") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    label = { Text("Gateway") },
+                    secondaryLabel = {
+                        Text(
+                            text = gateway.ifBlank { "watch.example.com" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Chip(
+                    onClick = { launchInput(FIELD_PAIR_CODE, "6-char Pairing Code") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    label = { Text("Code") },
+                    secondaryLabel = {
+                        Text(
+                            text = code.ifBlank { "XXX-XXX" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (errorMessage != null) {
+                item {
+                    Text(
+                        text = errorMessage!!,
+                        color = Color(0xFFFF3B30),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            item {
+                Chip(
+                    enabled = !pairing,
+                    onClick = {
+                        if (gateway.isBlank() || code.isBlank()) {
+                            errorMessage = "Enter gateway and code"
+                            return@Chip
+                        }
+                        pairing = true
+                        errorMessage = null
+                        scope.launch {
+                            try {
+                                val resp = api.redeemPairing(
+                                    gatewayHostOrUrl = gateway,
+                                    code = code,
+                                    deviceModel = android.os.Build.MODEL ?: "Wear OS Watch",
+                                )
+                                val err = settings.applyPairing(resp, gateway)
+                                if (err != null) {
+                                    errorMessage = err.message
+                                } else {
+                                    onPaired()
+                                }
+                            } catch (e: ApiRequestException) {
+                                errorMessage = e.userMessage(loadingList = false)
+                            } catch (_: Exception) {
+                                errorMessage = "Pairing failed"
+                            } finally {
+                                pairing = false
+                            }
+                        }
+                    },
+                    colors = ChipDefaults.primaryChipColors(
+                        backgroundColor = Color(0xFF34C759),
+                        contentColor = Color.Black,
+                    ),
+                    icon = {
+                        if (pairing) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.Black,
+                            )
+                        }
+                    },
+                    label = { Text(if (pairing) "Pairing…" else "Pair Watch", color = Color.Black) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+private const val FIELD_PAIR_GATEWAY = "pair_gateway"
+private const val FIELD_PAIR_CODE = "pair_code"

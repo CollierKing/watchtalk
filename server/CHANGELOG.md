@@ -18,6 +18,8 @@ model pulled into Ollama says so.
 - Four sovereign voice/chat tools (`remember_fact`, `recall_memory`, `ask_eluvix`, `eluvix_status`) plus automatic post-summary episodic thread sync to `/api/v1/memory`.
 - Web dashboard **Eluvix Sovereign AI OS** settings panel and live `GET /api/dashboard/eluvix/status` probe (`/models`, `/route-explain`, `/memory`), with redacted `eluvix_api_key` storage in `settings.local.json`.
 - Backward-compatible wire extensions: optional `options.tier` in `session.start`, `eluvix` capability block in `GET /voices`, and `agent.route` server control events carrying upstream/model/tier/local/cost metadata.
+- Multi-tenant per-user workspaces (`watchtalk_server/tenants.py`, `WATCHTALK_TENANTS_DIR`) with SHA-256 hashed Watch device tokens and isolated settings, Eluvix keys, chats, voicemails, recordings, and check-ins per user.
+- VoxNexus control-plane `/api/admin/*` endpoints (protected by `WATCHTALK_ADMIN_TOKEN`) and rate-limited 1-step 6-character pairing endpoint (`POST /pair`).
 
 ## [0.6.0] - 2026-12-07
 

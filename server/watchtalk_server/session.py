@@ -80,6 +80,8 @@ class WireSession:
         check_ins: "CheckIns | None" = None,
         openings: Openings | None = None,
         call_threads: "CallThreads | None" = None,
+        user_id: str = "owner",
+        device_id: str | None = None,
     ):
         self.websocket = websocket
         self.profile = settings.profile
@@ -157,6 +159,8 @@ class WireSession:
         self._call_threads = call_threads
         self.call_log: "CallLog | None" = None
         self.tier_override: str | None = None
+        self.user_id = user_id
+        self.device_id = device_id
 
     @property
     def closed(self) -> bool:

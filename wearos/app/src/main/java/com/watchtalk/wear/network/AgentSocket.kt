@@ -60,20 +60,50 @@ class OkHttpAgentSocket(
         currentToken = token
 
         val directNetwork = findDirectWatchNetwork()
-        val client = if (directNetwork != null) {
+        val directClient = directNetwork?.let { net ->
             baseClient.newBuilder()
-                .socketFactory(directNetwork.socketFactory)
+                .socketFactory(net.socketFactory)
                 .dns(
                     object : okhttp3.Dns {
                         override fun lookup(hostname: String) =
-                            directNetwork.getAllByName(hostname).toList()
+                            net.getAllByName(hostname).toList()
                     }
                 )
                 .build()
-        } else {
-            baseClient
         }
-        val isDirect = directNetwork != null
+
+        // Headscale mesh targets (100.64.0.0/10, *.ts.net, *.mesh, *.local) rely on the paired
+        // phone's Tailscale VPN tunnel first, falling back to direct Wi-Fi/Cellular if present.
+        if (server.isMeshTarget || directClient == null) {
+            openAttempt(
+                server = server,
+                client = baseClient,
+                isDirect = false,
+                token = token,
+                fallbackClient = if (server.isMeshTarget) directClient else null,
+                fallbackIsDirect = directClient != null,
+            )
+        } else {
+            openAttempt(
+                server = server,
+                client = directClient,
+                isDirect = true,
+                token = token,
+                fallbackClient = baseClient,
+                fallbackIsDirect = false,
+            )
+        }
+    }
+
+    private fun openAttempt(
+        server: ServerConfiguration,
+        client: OkHttpClient,
+        isDirect: Boolean,
+        token: Any,
+        fallbackClient: OkHttpClient?,
+        fallbackIsDirect: Boolean,
+    ) {
+        if (currentToken !== token) return
         val closedFlag = AtomicBoolean(false)
 
         val ws = client.newWebSocket(
@@ -127,79 +157,17 @@ class OkHttpAgentSocket(
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (currentToken !== token) return
                     if (closedFlag.compareAndSet(false, true)) {
-                        // If a bound direct network failed immediately before opening, retry once on system default
-                        if (isDirect && response == null) {
-                            openOnSystemDefault(server, token, closedFlag)
+                        if (fallbackClient != null && response == null) {
+                            openAttempt(
+                                server = server,
+                                client = fallbackClient,
+                                isDirect = fallbackIsDirect,
+                                token = token,
+                                fallbackClient = null,
+                                fallbackIsDirect = false,
+                            )
                             return
                         }
-                        onEvent?.invoke(
-                            SocketEvent.Failed(
-                                httpStatus = response?.code,
-                                errorName = t.javaClass.simpleName,
-                            )
-                        )
-                    }
-                }
-            },
-        )
-        activeSocket = ws
-    }
-
-    private fun openOnSystemDefault(
-        server: ServerConfiguration,
-        token: Any,
-        previousClosedFlag: AtomicBoolean,
-    ) {
-        if (currentToken !== token) return
-        val fallbackClosed = AtomicBoolean(false)
-        val ws = baseClient.newWebSocket(
-            server.upgradeRequest(),
-            object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    if (currentToken !== token) {
-                        webSocket.cancel()
-                        return
-                    }
-                    onEvent?.invoke(SocketEvent.Opened(isDirectNetwork = false))
-                }
-
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    if (currentToken !== token) return
-                    val decoded = try {
-                        ServerMessage.decode(text)
-                    } catch (e: ServerMessage.DecodingException) {
-                        if (e is ServerMessage.DecodingException.TooLarge) {
-                            webSocket.close(WireProtocol.CloseCode.MESSAGE_TOO_BIG, "message_too_big")
-                            if (fallbackClosed.compareAndSet(false, true)) {
-                                onEvent?.invoke(
-                                    SocketEvent.Closed(WireProtocol.CloseCode.MESSAGE_TOO_BIG, "message_too_big")
-                                )
-                            }
-                        }
-                        return
-                    }
-                    onEvent?.invoke(SocketEvent.Control(decoded))
-                }
-
-                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                    if (currentToken !== token) return
-                    onEvent?.invoke(SocketEvent.Audio(bytes.toByteArray()))
-                }
-
-                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    webSocket.close(code, null)
-                }
-
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    if (currentToken !== token) return
-                    if (fallbackClosed.compareAndSet(false, true)) {
-                        onEvent?.invoke(SocketEvent.Closed(code, reason))
-                    }
-                }
-
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    if (currentToken !== token || !previousClosedFlag.get()) return
-                    if (fallbackClosed.compareAndSet(false, true)) {
                         onEvent?.invoke(
                             SocketEvent.Failed(
                                 httpStatus = response?.code,

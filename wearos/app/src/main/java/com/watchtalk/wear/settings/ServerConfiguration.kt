@@ -127,8 +127,21 @@ data class ServerConfiguration(
 
     override fun toString(): String = "ServerConfiguration(<redacted>)"
 
+    val isMeshTarget: Boolean
+        get() = isMeshHost(wsUri.host)
+
     companion object {
         private val ALLOWED_WS_LOOPBACKS = setOf("localhost", "127.0.0.1", "::1", "[::1]", "10.0.2.2")
+        private val IPV4_RE = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""")
+
+        fun isMeshHost(rawHost: String?): Boolean {
+            val host = rawHost?.trim()?.lowercase()?.removeSurrounding("[", "]")?.trimEnd('.') ?: return false
+            if (host.endsWith(".ts.net") || host.endsWith(".mesh") || host.endsWith(".local")) return true
+            val match = IPV4_RE.matchEntire(host) ?: return false
+            val first = match.groupValues[1].toIntOrNull() ?: return false
+            val second = match.groupValues[2].toIntOrNull() ?: return false
+            return first == 100 && second in 64..127
+        }
 
         fun load(
             rawUrl: String?,
@@ -175,6 +188,36 @@ data class ServerConfiguration(
                 "ws" -> host.lowercase() in ALLOWED_WS_LOOPBACKS
                 else -> false
             }
+        }
+
+        fun buildPairingUrl(rawHostOrUrl: String?): String? {
+            val trimmed = rawHostOrUrl?.trim()?.trimEnd('/').orEmpty()
+            if (trimmed.isEmpty()) return null
+            val candidate = if ("://" in trimmed) {
+                trimmed
+                    .replaceFirst(Regex("^wss://", RegexOption.IGNORE_CASE), "https://")
+                    .replaceFirst(Regex("^ws://", RegexOption.IGNORE_CASE), "http://")
+            } else {
+                val bareHost = trimmed.substringBefore('/').substringBefore(':').lowercase()
+                val scheme = if (bareHost in ALLOWED_WS_LOOPBACKS) "http" else "https"
+                "$scheme://$trimmed"
+            }
+            val parsed = candidate.toHttpUrlOrNull() ?: return null
+            val scheme = parsed.scheme.lowercase()
+            if (scheme == "http" && parsed.host.lowercase() !in ALLOWED_WS_LOOPBACKS) {
+                return null
+            }
+            if (scheme != "https" && scheme != "http") {
+                return null
+            }
+            var base = parsed.newBuilder().query(null).fragment(null).build().toString().trimEnd('/')
+            for (suffix in listOf("/ws", "/pair")) {
+                if (base.endsWith(suffix)) {
+                    base = base.removeSuffix(suffix)
+                    break
+                }
+            }
+            return "$base/pair"
         }
     }
 }

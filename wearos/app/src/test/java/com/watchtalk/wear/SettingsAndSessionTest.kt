@@ -5,6 +5,7 @@ import com.watchtalk.wear.network.AcknowledgmentDownload
 import com.watchtalk.wear.network.AgentSocketing
 import com.watchtalk.wear.network.OpeningDownload
 import com.watchtalk.wear.network.OpeningSource
+import com.watchtalk.wear.network.PairingRedeemResponse
 import com.watchtalk.wear.network.SocketEvent
 import com.watchtalk.wear.network.VoiceList
 import com.watchtalk.wear.network.Voicemail
@@ -309,6 +310,53 @@ class SettingsAndSessionTest {
         runCurrent()
         assertNull(controller.routeInfo.value)
     }
+
+    @Test
+    fun buildPairingUrlMeshDetectionAndApplyPairing() {
+        assertEquals(
+            "https://watch.example.com/pair",
+            ServerConfiguration.buildPairingUrl("watch.example.com")
+        )
+        assertEquals(
+            "https://watch.example.com:8443/pair",
+            ServerConfiguration.buildPairingUrl("wss://watch.example.com:8443/ws")
+        )
+        assertEquals(
+            "http://127.0.0.1:8765/pair",
+            ServerConfiguration.buildPairingUrl("127.0.0.1:8765")
+        )
+        assertNull(ServerConfiguration.buildPairingUrl("http://remote.example.com"))
+
+        val tailnet = (ServerConfiguration.load("wss://axonwall.tail123.ts.net/ws", "tok") as ServerConfigResult.Success).config
+        val meshIp = (ServerConfiguration.load("wss://100.64.0.12:8443/ws", "tok") as ServerConfigResult.Success).config
+        val wan = (ServerConfiguration.load("wss://watch.example.com/ws", "tok") as ServerConfigResult.Success).config
+        assertTrue(tailnet.isMeshTarget)
+        assertTrue(meshIp.isMeshTarget)
+        assertFalse(wan.isMeshTarget)
+
+        val prefs = InMemoryPreferencesStore()
+        val settings = ServerSettings(prefs, InMemorySecretStore())
+        val err = settings.applyPairing(
+            PairingRedeemResponse(
+                userId = "alice",
+                displayName = "Alice",
+                deviceId = "dev_1",
+                token = "watch-bearer-token-value-1234567890",
+                tailnetUrl = "wss://watch.mesh.axonwall.local/ws",
+                tunnelUrl = "wss://watch.axonwall.com/ws",
+                accessClientId = "cf-id",
+                accessClientSecret = "cf-sec",
+            ),
+            rawHost = "watch.axonwall.com",
+        )
+        assertNull(err)
+        assertEquals(ServerRoute.TAILNET, settings.activeRoute.value)
+        assertEquals("alice", settings.pairedUser.value)
+        assertEquals("watch.axonwall.com", settings.gatewayHost.value)
+        assertEquals("wss://watch.mesh.axonwall.local/ws", settings.details(ServerRoute.TAILNET).url)
+        assertEquals("cf-id", settings.details(ServerRoute.TUNNEL).accessClientId)
+        assertEquals("cf-sec", settings.details(ServerRoute.TUNNEL).accessClientSecret)
+    }
 }
 
 private class FakeSocket : AgentSocketing {
@@ -394,4 +442,13 @@ private class FakeApi : WatchTalkApiClient {
 
     override suspend fun deleteVoicemail(voicemailId: String, server: ServerConfiguration) {}
     override suspend fun reportMissedCall(callId: String, server: ServerConfiguration) {}
+    override suspend fun redeemPairing(
+        gatewayHostOrUrl: String,
+        code: String,
+        deviceModel: String,
+    ): PairingRedeemResponse = PairingRedeemResponse(
+        userId = "tester",
+        token = "test-token",
+        tailnetUrl = "wss://agent.example.com/ws",
+    )
 }

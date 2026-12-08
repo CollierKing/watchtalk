@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.CacheControl
 import okhttp3.MediaType.Companion.toMediaType
@@ -54,12 +55,32 @@ data class Voicemail(
 }
 
 @Serializable
+data class PairingRedeemRequest(
+    val code: String,
+    val platform: String = "wearOS",
+    @SerialName("device_model") val deviceModel: String = "",
+)
+
+@Serializable
+data class PairingRedeemResponse(
+    @SerialName("user_id") val userId: String,
+    @SerialName("display_name") val displayName: String = "",
+    @SerialName("device_id") val deviceId: String = "",
+    val token: String,
+    @SerialName("tailnet_url") val tailnetUrl: String? = null,
+    @SerialName("tunnel_url") val tunnelUrl: String? = null,
+    @SerialName("access_client_id") val accessClientId: String? = null,
+    @SerialName("access_client_secret") val accessClientSecret: String? = null,
+)
+
+@Serializable
 private data class WaitingVoicemailsResponse(
     val voicemails: List<Voicemail>,
 )
 
 sealed class ApiRequestException(message: String) : Exception(message) {
     class Rejected(val status: Int) : ApiRequestException("Server rejected the token (HTTP $status)")
+    class PairingRejected(val status: Int) : ApiRequestException("Pairing rejected (HTTP $status)")
     class NotFound : ApiRequestException("Not found (HTTP 404)")
     class ServerError(val status: Int) : ApiRequestException("Server error (HTTP $status)")
     class Unreachable(val reason: String) : ApiRequestException("Server unreachable")
@@ -67,6 +88,7 @@ sealed class ApiRequestException(message: String) : Exception(message) {
 
     fun userMessage(loadingList: Boolean = true): String = when (this) {
         is Rejected -> if (status == 429) "Too many attempts (HTTP 429)" else "Server rejected the token"
+        is PairingRejected -> if (status == 429) "Too many pairing attempts" else "Invalid or expired code"
         is NotFound -> if (loadingList) "Voices unavailable (HTTP 404)" else "No sample available"
         is ServerError -> "Server error (HTTP $status)"
         is Unreachable -> "Server unreachable"
@@ -98,6 +120,7 @@ interface WatchTalkApiClient {
     suspend fun voicemailAudio(voicemailId: String, server: ServerConfiguration): ByteArray
     suspend fun deleteVoicemail(voicemailId: String, server: ServerConfiguration)
     suspend fun reportMissedCall(callId: String, server: ServerConfiguration)
+    suspend fun redeemPairing(gatewayHostOrUrl: String, code: String, deviceModel: String): PairingRedeemResponse
 }
 
 class OkHttpWatchTalkApi(
@@ -226,6 +249,37 @@ class OkHttpWatchTalkApi(
             execute(req)
         } catch (_: Exception) {
             // Best-effort per SPEC §6.14.
+        }
+    }
+
+    override suspend fun redeemPairing(
+        gatewayHostOrUrl: String,
+        code: String,
+        deviceModel: String,
+    ): PairingRedeemResponse {
+        val url = ServerConfiguration.buildPairingUrl(gatewayHostOrUrl)
+            ?: throw ApiRequestException.InvalidResponse()
+        val payload = json.encodeToString(
+            PairingRedeemRequest(
+                code = code.trim(),
+                platform = "wearOS",
+                deviceModel = deviceModel,
+            )
+        )
+        val req = Request.Builder()
+            .url(url)
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .post(payload.toRequestBody("application/json".toMediaType()))
+            .build()
+        val (bytes, status, _) = execute(req)
+        return when (status) {
+            200 -> try {
+                json.decodeFromString<PairingRedeemResponse>(String(bytes, Charsets.UTF_8))
+            } catch (_: Exception) {
+                throw ApiRequestException.InvalidResponse()
+            }
+            401, 403, 429 -> throw ApiRequestException.PairingRejected(status)
+            else -> throw mapStatus(status)
         }
     }
 

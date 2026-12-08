@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Eluvix Switchyard routing tier selector under **Settings > Agent > Routing Tier** (`auto`, `eluvix/fast-local`, `eluvix/code-specialist`, `eluvix/heavy-reasoning`, `eluvix/frontier-verified`), persisted locally and sent via `session.start` `options.tier`.
 - Live active-call sovereign routing badge displaying `Local · $0.00` or `Cloud · <model>` from server `agent.route` control events, plus capability sync from `GET /voices`.
+- 1-step VoxNexus Watch Pairing (`Settings > Pair Watch > Pair with Code`) redeeming a 6-character code (`POST /pair`) to provision both Headscale Mesh and Axonwall WAN Edge routes directly into Keystore.
+- Headscale mesh socket routing (`100.64.0.0/10`, `*.ts.net`, `*.mesh`, `*.local`) preferring the paired phone's VPN proxy before direct Wi-Fi fallback.
 
 ## [0.1.0] - 2026-12-07
 

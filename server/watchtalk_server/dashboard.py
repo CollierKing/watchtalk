@@ -99,8 +99,11 @@ def covered(path: str) -> bool:
     """Whether a path belongs to the web app.
 
     `/calls` and `/calls/<call_id>/missed` (section 6.14) are the Watch-token
-    API; any other `/calls/...` path is a page.
+    API; `/api/admin` is the bearer-protected VoxNexus control-plane API; any
+    other `/calls/...` or `/api/...` path belongs to the web dashboard.
     """
+    if path == "/api/admin" or path.startswith("/api/admin/"):
+        return False
     first = path.strip("/").partition("/")[0]
     if first == "calls":
         return path != "/calls" and MISSED_PATH.fullmatch(path) is None
