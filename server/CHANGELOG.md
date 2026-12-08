@@ -12,6 +12,8 @@ model pulled into Ollama says so.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
 ### Added
 
 - Sovereign **Eluvix** integration (`profiles/eluvix.toml`, `watchtalk_server/eluvix.py`): routes STT (`/api/v1/audio/transcriptions`), TTS (`/api/v1/audio/speech` with `soxr` 24 kHz resampling), and streaming LangChain Switchyard LLM completions (`/api/v1/chat/completions`) through the Eluvix AI OS gateway (`https://127.0.0.1:3588` default) with `PrefixRadixTree` `x-eluvix-session` KV affinity and `X-Eluvix-*` routing/cost telemetry (`cost_usd`, `kv_hit_ratio`).
@@ -27,5 +29,6 @@ model pulled into Ollama says so.
 
 - First public release.
 
-[Unreleased]: https://github.com/CollierKing/watchtalk/compare/server/v0.6.0...main
+[Unreleased]: https://github.com/CollierKing/watchtalk/compare/server/v0.7.0...main
+[0.7.0]: https://github.com/CollierKing/watchtalk/releases/tag/server/v0.7.0
 [0.6.0]: https://github.com/CollierKing/watchtalk/releases/tag/server/v0.6.0

@@ -1,6 +1,6 @@
 [project]
 name = "watchtalk-server"
-version = "0.6.0"
+version = "0.7.0"
 description = "WatchTalk Pipecat voice agent server (wire protocol v1)"
 requires-python = ">=3.12,<3.14"
 dependencies = [

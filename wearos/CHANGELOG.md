@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
 - Eluvix Switchyard routing tier selector under **Settings > Agent > Routing Tier** (`auto`, `eluvix/fast-local`, `eluvix/code-specialist`, `eluvix/heavy-reasoning`, `eluvix/frontier-verified`), persisted locally and sent via `session.start` `options.tier`.
@@ -21,3 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Standalone Wear OS app for low-latency, interruptible voice conversations over WatchTalk wire protocol v1 (`pcm_s16le` and 20 ms `opus`).
 - Full-duplex audio engine (`VOICE_COMMUNICATION` with hardware acoustic echo cancellation and instant `playback.clear` barge-in), foreground call service, and session auto-reconnect.
 - On-watch Tailscale and Cloudflare Tunnel route settings backed by Android Keystore encryption, paired-phone keyboard `RemoteInput`, voice picker with WAV previews, cached acknowledgment and opening clips, voicemail playback/callbacks, and watch-face complication.
+
+[Unreleased]: https://github.com/CollierKing/watchtalk/compare/wearos/v0.2.0...main
+[0.2.0]: https://github.com/CollierKing/watchtalk/releases/tag/wearos/v0.2.0
