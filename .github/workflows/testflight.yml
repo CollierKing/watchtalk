@@ -1,0 +1,151 @@
+# Uploads the Watch app to TestFlight for its release tag (watchos/vX.Y.Z),
+# then publishes a GitHub Release with the version's changelog notes.
+# release.yml calls it when a merge raises the version; a pushed tag runs it
+# too. The tag must equal the archive's MARKETING_VERSION. The build number is
+# the commit count, so CI and uploads from the Mac never disagree. Run it by
+# hand (workflow_dispatch) to archive without uploading, for example after
+# changing signing. macOS minutes are costly, so nothing runs on pull
+# requests. See "Releases" in README.md.
+name: TestFlight
+
+on:
+  push:
+    tags:
+      - "watchos/v*"
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, already pushed
+        required: true
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    concurrency:
+      group: testflight-${{ inputs.tag || github.ref }}
+    env:
+      # Empty for a manual archive.
+      TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+    steps:
+      # MARK: - Select the mode
+      - name: Select
+        id: select
+        run: |
+          case "$TAG" in
+            "") mode=archive; version="" ;;
+            watchos/v*) mode=upload; version="${TAG#watchos/v}" ;;
+            *) echo "::error::unexpected tag $TAG"; exit 1 ;;
+          esac
+          { echo "mode=$mode"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+
+      # The build number is the commit count, so fetch all history.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      # Before archiving, so a version without notes fails in seconds.
+      - name: Release notes from the changelog
+        if: steps.select.outputs.mode == 'upload'
+        env:
+          VERSION: ${{ steps.select.outputs.version }}
+        run: python3 scripts/release.py notes watchos "$VERSION" > "$RUNNER_TEMP/notes.md"
+
+      # The repository's toolchain (README.md).
+      - name: Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      # MARK: - Signing from secrets
+      - name: Signing
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WATCHTALK_BUNDLE_ID_PREFIX: ${{ secrets.WATCHTALK_BUNDLE_ID_PREFIX }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SIGNING_CERT_P12_BASE64: ${{ secrets.SIGNING_CERT_P12_BASE64 }}
+          SIGNING_CERT_P12_PASSWORD: ${{ secrets.SIGNING_CERT_P12_PASSWORD }}
+        run: |
+          set -eu
+          # Team and bundle ID prefix; Server.local.xcconfig is never written,
+          # so builds from CI carry no server URL or token.
+          [ -n "$WATCHTALK_BUNDLE_ID_PREFIX" ] || { echo "::error::secret WATCHTALK_BUNDLE_ID_PREFIX is not set"; exit 1; }
+          printf 'DEVELOPMENT_TEAM = %s\nWATCHTALK_BUNDLE_ID_PREFIX = %s\n' "$APPLE_TEAM_ID" "$WATCHTALK_BUNDLE_ID_PREFIX" \
+            > Config/Signing.local.xcconfig
+
+          # App Store Connect API key, where the script looks for it.
+          mkdir -p ~/.appstoreconnect/private_keys
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/"AuthKey_${ASC_KEY_ID}.p8"
+
+          # The CI Apple Development certificate in a temporary keychain. The
+          # archive is signed with it as on the Mac; the upload re-signs with
+          # Apple's cloud-managed distribution certificate through the API key.
+          # Without it, every fresh runner would create a new development
+          # certificate.
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$SIGNING_CERT_P12_BASE64" | base64 -D > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$SIGNING_CERT_P12_PASSWORD" \
+            -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046 # one keychain path per word
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/signing.p12"
+          security find-identity -v -p codesigning "$keychain" | grep -c "Apple Development"
+
+      # MARK: - Archive and upload
+      - name: Archive only
+        if: steps.select.outputs.mode == 'archive'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/testflight-upload.sh --archive-only
+
+      - name: Upload to TestFlight
+        if: steps.select.outputs.mode == 'upload'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          VERSION: ${{ steps.select.outputs.version }}
+        run: scripts/testflight-upload.sh --version "$VERSION"
+
+      - name: GitHub Release
+        if: steps.select.outputs.mode == 'upload'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.select.outputs.version }}
+        run: |
+          title="WatchTalk Watch app"
+          build="$(git rev-list --count HEAD)"
+          { cat "$RUNNER_TEMP/notes.md"; printf '\nTestFlight build %s (%s).\n' "$build" "$(git rev-parse --short HEAD)"; } \
+            > "$RUNNER_TEMP/release.md"
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --verify-tag --title "$title $VERSION" \
+            --notes-file "$RUNNER_TEMP/release.md" $prerelease
+
+      - name: Export logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testflight-logs
+          path: build/testflight/*-export/*.log
+          if-no-files-found: ignore
+
+      # MARK: - Clean up
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -rf ~/.appstoreconnect

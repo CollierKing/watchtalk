@@ -1,0 +1,404 @@
+#!/bin/bash
+# WatchTalk server: install a release or a git ref into the launch agent's copy, roll back, and check it.
+# See "Install from a release", "Upgrade" and "Roll back" in the server README.
+#
+#   [release | ref] -> staged copy -> rsync into the agent's copy (keeps .env, settings, .venv)
+#                   -> uv sync --frozen -> launchctl kickstart -> /healthz reports the version and commit
+#
+# The copy before the switch is kept in "previous"; `rollback` swaps the two.
+#
+# `tunnel install` runs the Cloudflare Tunnel connector as a second launch agent beside the server:
+#
+#   [cloudflared launch agent] -token file-> [Cloudflare edge] -> [watchtalk-server :PORT]
+set -euo pipefail
+
+# MARK: - Paths
+
+LABEL="${WATCHTALK_SERVICE_LABEL:-local.watchtalk-server}"
+PLIST="${WATCHTALK_SERVICE_PLIST:-$HOME/Library/LaunchAgents/$LABEL.plist}"
+DOMAIN="gui/$(id -u)"
+REPO="${WATCHTALK_RELEASE_REPO:-CollierKing/watchtalk}"
+TAG_PREFIX="server/v"
+HEALTH_TIMEOUT="${WATCHTALK_HEALTH_TIMEOUT:-300}"
+# The server folder this script is in: a checkout's server or an unpacked release.
+HERE="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)"
+# Never copied over or taken back: they differ per install. The .venv holds the pinned Python.
+KEEP=(--exclude /.env --exclude /settings.local.json --exclude /check-ins.local.json --exclude /.venv)
+# Left out of the kept copy; the next copy into the agent's folder removes them there.
+SKIP=(--exclude __pycache__ --exclude .DS_Store)
+
+# MARK: - Helpers
+
+die() { echo "watchtalk-service: $*" >&2; exit 1; }
+say() { echo "==> $*"; }
+
+plist_value() { /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null || true; }
+
+load_paths() {
+  [[ -f "$PLIST" ]] || die "no launch agent at $PLIST (README: \"Install from a release\")"
+  APP="$(plist_value WorkingDirectory)"
+  [[ -n "$APP" && -d "$APP" ]] || die "the launch agent's WorkingDirectory ($APP) is not a folder"
+  BASE="$(dirname "$APP")"
+  PREVIOUS="$BASE/previous"
+  PORT="$(plist_value EnvironmentVariables:WATCHTALK_PORT)"
+  PORT="${PORT:-8765}"
+  PYTHON="$APP/.venv/bin/python"
+  [[ -x "$PYTHON" ]] || die "$APP has no .venv; create it once by hand (README: \"Install from a release\")"
+}
+
+loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+
+# "<version> <commit>" of the copy in $1, as its /healthz reports them; "unknown" for what it does not record.
+copy_about() {
+  "$PYTHON" -I - "$1" <<'PY'
+import json, sys, tomllib
+from pathlib import Path
+root = Path(sys.argv[1])
+try:
+    version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+except (OSError, ValueError, KeyError):
+    version = "unknown"
+try:
+    stamp = json.loads((root / "commit.json").read_text())
+    commit = stamp["commit"][:7] + ("-dirty" if stamp["dirty"] else "")
+except (OSError, ValueError, KeyError, TypeError):
+    commit = "unknown"
+print(version, commit)
+PY
+}
+
+# MARK: - Staging
+
+STAGE_ROOT=""
+WORKTREE=""
+CHECKOUT=""
+SOURCE=""
+cleanup() {
+  if [[ -n "$WORKTREE" ]]; then git -C "$CHECKOUT" worktree remove --force "$WORKTREE" 2>/dev/null || true; fi
+  if [[ -n "$STAGE_ROOT" ]]; then rm -rf "$STAGE_ROOT"; fi
+  return 0
+}
+trap cleanup EXIT
+
+new_stage() { STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/watchtalk-service.XXXXXX")"; }
+
+# A release is a folder with the built web app and its commit stamp.
+check_release() {
+  [[ -f "$1/pyproject.toml" && -f "$1/commit.json" && -f "$1/web/dist/index.html" ]] \
+    || die "$1 is not a packed release (no pyproject.toml, commit.json or web/dist)"
+}
+
+# Downloads release $1 with gh, checks its sha256, and unpacks it into SOURCE.
+stage_release() {
+  local version="$1" name="watchtalk-server-$1"
+  command -v gh >/dev/null || die "gh is required to download a release (https://cli.github.com)"
+  new_stage
+  say "Downloading $TAG_PREFIX$version from $REPO"
+  gh release download "$TAG_PREFIX$version" --repo "$REPO" --pattern "$name.tar.gz*" --dir "$STAGE_ROOT"
+  (cd "$STAGE_ROOT" && shasum -a 256 -c "$name.tar.gz.sha256") || die "$name.tar.gz does not match its sha256"
+  tar -xzf "$STAGE_ROOT/$name.tar.gz" -C "$STAGE_ROOT"
+  SOURCE="$STAGE_ROOT/$name"
+}
+
+# Packs a git ref of this checkout into SOURCE the way a release is packed, without a changelog check.
+stage_ref() {
+  local ref="$1" sha server
+  CHECKOUT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null)" \
+    || die "--ref and --pr need a checkout; run server/bin/watchtalk-service from one"
+  command -v pnpm >/dev/null || die "pnpm is required to build the web app"
+  say "Fetching origin"
+  git -C "$CHECKOUT" fetch --quiet origin
+  case "$ref" in
+    pr:*)
+      git -C "$CHECKOUT" fetch --quiet origin "pull/${ref#pr:}/head" || die "no pull request ${ref#pr:} on origin"
+      sha="$(git -C "$CHECKOUT" rev-parse FETCH_HEAD)"
+      ;;
+    *) sha="$(git -C "$CHECKOUT" rev-parse --verify --quiet "$ref^{commit}")" || die "unknown git ref $ref" ;;
+  esac
+  new_stage
+  WORKTREE="$STAGE_ROOT/worktree"
+  say "Building ${sha:0:7} ($ref)"
+  git -C "$CHECKOUT" worktree add --quiet --detach "$WORKTREE" "$sha"
+  server="$WORKTREE/server"
+  [[ -f "$server/pyproject.toml" ]] || die "$ref has no server"
+  # Built in the worktree, so the web app knows the commit titles up to this ref.
+  (cd "$server/web" && pnpm install --frozen-lockfile --reporter=silent && pnpm build >/dev/null)
+  mkdir "$STAGE_ROOT/copy"
+  git -C "$server" archive "$sha" . | tar -x -C "$STAGE_ROOT/copy"
+  cp -R "$server/web/dist" "$STAGE_ROOT/copy/web/dist"
+  # The ref's own stamp code; it imports only the standard library.
+  (cd "$server" && uv run --quiet --no-project --python 3.13 python -m watchtalk_server.commit "$STAGE_ROOT/copy")
+  SOURCE="$STAGE_ROOT/copy"
+}
+
+# MARK: - Switching
+
+restart_agent() {
+  if loaded; then
+    launchctl kickstart -k "$DOMAIN/$LABEL"
+  else
+    launchctl bootstrap "$DOMAIN" "$PLIST"
+  fi
+}
+
+# Waits until /healthz answers with version $1 and commit $2. An older server reports neither.
+wait_healthy() {
+  local version="$1" commit="$2" body deadline=$((SECONDS + HEALTH_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    body="$(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/healthz" 2>/dev/null || true)"
+    if [[ -n "$body" ]] && "$PYTHON" -I -c '
+import json, sys
+about = json.loads(sys.argv[1])
+ok = about.get("status") == "ok" and all(about.get(k, w) == w for k, w in (("version", sys.argv[2]), ("commit", sys.argv[3])))
+sys.exit(0 if ok else 1)' "$body" "$version" "$commit" 2>/dev/null; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "watchtalk-service: /healthz on port $PORT did not report $version ($commit) within ${HEALTH_TIMEOUT}s" >&2
+  echo "  last answer: ${body:-none}; the end of the server log:" >&2
+  tail -n 8 "$(plist_value StandardOutPath)" 2>/dev/null | sed 's/^/    /' >&2 || true
+  return 1
+}
+
+# Puts the files of $1 into the agent's copy and syncs its environment on the pinned Python.
+put_files() {
+  local source="$1" pinned
+  pinned="$(readlink "$PYTHON")"
+  rsync -a --delete "${KEEP[@]}" "$source"/ "$APP"/
+  (cd "$APP" && UV_PYTHON_DOWNLOADS=never uv sync --quiet --frozen --no-dev --python "$pinned")
+  [[ "$(readlink "$PYTHON")" == "$pinned" ]] \
+    || die "uv replaced the .venv's Python ($pinned); macOS will ask again for Documents access"
+}
+
+# Switches the agent's copy to the files in $1, keeping the copy it replaces as "previous".
+# When the server does not come up on them, the replaced copy goes back.
+switch_to() {
+  local source="$1" what="$2" version commit old_version old_commit outgoing="$BASE/.outgoing"
+  read -r version commit < <(copy_about "$source")
+  read -r old_version old_commit < <(copy_about "$APP")
+  say "Switching from $old_version ($old_commit) to $what: $version ($commit)"
+  rm -rf "$outgoing"
+  rsync -a --delete "${KEEP[@]}" "${SKIP[@]}" "$APP"/ "$outgoing"/
+  put_files "$source"
+  restart_agent
+  if wait_healthy "$version" "$commit"; then
+    rm -rf "$PREVIOUS"
+    if [[ -f "$outgoing/pyproject.toml" ]]; then mv "$outgoing" "$PREVIOUS"; else rm -rf "$outgoing"; fi
+    say "Running $version ($commit) on http://127.0.0.1:$PORT; previous: $old_version ($old_commit)"
+    return 0
+  fi
+  if [[ ! -f "$outgoing/pyproject.toml" ]]; then
+    launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+    die "$what did not start, and there was no copy before it; stopped $LABEL"
+  fi
+  say "Going back to $old_version ($old_commit)"
+  put_files "$outgoing"
+  restart_agent
+  wait_healthy "$old_version" "$old_commit" || die "$old_version did not come back either; see the server log"
+  rm -rf "$outgoing"
+  die "$what did not start; $old_version ($old_commit) is running again"
+}
+
+lock() {
+  mkdir "$BASE/.lock" 2>/dev/null || die "another watchtalk-service is running (or remove $BASE/.lock)"
+  trap 'rmdir "$BASE/.lock" 2>/dev/null; cleanup' EXIT
+}
+
+# MARK: - Tunnel
+
+TUNNEL_LABEL="${WATCHTALK_TUNNEL_LABEL:-local.watchtalk-tunnel}"
+TUNNEL_PLIST="${WATCHTALK_TUNNEL_PLIST:-$HOME/Library/LaunchAgents/$TUNNEL_LABEL.plist}"
+# cloudflared's /ready answers 200 once it holds a connection to the edge.
+TUNNEL_METRICS="${WATCHTALK_TUNNEL_METRICS:-127.0.0.1:20241}"
+TUNNEL_TIMEOUT="${WATCHTALK_TUNNEL_TIMEOUT:-60}"
+
+# The token file sits beside the agent's copy, owner-only; the log beside the server's.
+tunnel_paths() {
+  load_paths
+  TUNNEL_TOKEN_FILE="$BASE/tunnel-token"
+  local server_log
+  server_log="$(plist_value StandardOutPath)"
+  TUNNEL_LOG="${server_log:+$(dirname "$server_log")}"
+  TUNNEL_LOG="${TUNNEL_LOG:-$HOME/Library/Logs/WatchTalkServer}/tunnel.log"
+}
+
+tunnel_loaded() { launchctl print "$DOMAIN/$TUNNEL_LABEL" >/dev/null 2>&1; }
+tunnel_ready() { curl -fsS --max-time 2 "http://$TUNNEL_METRICS/ready" 2>/dev/null; }
+
+xml_escape() { local v="${1//&/&amp;}"; v="${v//</&lt;}"; printf '%s' "${v//>/&gt;}"; }
+
+write_tunnel_plist() {
+  local bin="$1" arg args=""
+  for arg in "$bin" tunnel --no-autoupdate --metrics "$TUNNEL_METRICS" run --token-file "$TUNNEL_TOKEN_FILE"; do
+    args+="    <string>$(xml_escape "$arg")</string>"$'\n'
+  done
+  mkdir -p "$(dirname "$TUNNEL_PLIST")" "$(dirname "$TUNNEL_LOG")"
+  cat >"$TUNNEL_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$(xml_escape "$TUNNEL_LABEL")</string>
+  <key>ProgramArguments</key>
+  <array>
+$args  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>$(xml_escape "$TUNNEL_LOG")</string>
+  <key>StandardErrorPath</key>
+  <string>$(xml_escape "$TUNNEL_LOG")</string>
+</dict>
+</plist>
+PLIST
+  plutil -lint -s "$TUNNEL_PLIST" || die "wrote an invalid plist at $TUNNEL_PLIST"
+}
+
+wait_tunnel_ready() {
+  local deadline=$((SECONDS + TUNNEL_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    tunnel_ready >/dev/null && return 0
+    sleep 2
+  done
+  echo "watchtalk-service: the tunnel had no connection to Cloudflare within ${TUNNEL_TIMEOUT}s; the end of its log:" >&2
+  tail -n 8 "$TUNNEL_LOG" 2>/dev/null | sed 's/^/    /' >&2 || true
+  return 1
+}
+
+# The token comes from TUNNEL_TOKEN, never argv; without it, the saved token is kept.
+cmd_tunnel_install() {
+  tunnel_paths
+  local bin
+  bin="$(command -v cloudflared)" || die "cloudflared is required (brew install cloudflared)"
+  if [[ -n "${TUNNEL_TOKEN:-}" ]]; then
+    (umask 077 && printf '%s' "$TUNNEL_TOKEN" >"$TUNNEL_TOKEN_FILE.new")
+    mv "$TUNNEL_TOKEN_FILE.new" "$TUNNEL_TOKEN_FILE"
+  elif [[ ! -s "$TUNNEL_TOKEN_FILE" ]]; then
+    die "no saved token; run with TUNNEL_TOKEN set (README: \"Cloudflare Tunnel\")"
+  fi
+  chmod 600 "$TUNNEL_TOKEN_FILE"
+  write_tunnel_plist "$bin"
+  # bootout returns before the job is gone; bootstrapping before then fails with error 5.
+  if tunnel_loaded; then
+    launchctl bootout "$DOMAIN/$TUNNEL_LABEL" 2>/dev/null || true
+    local tries=0
+    while tunnel_loaded && ((tries++ < 30)); do sleep 0.5; done
+  fi
+  launchctl bootstrap "$DOMAIN" "$TUNNEL_PLIST"
+  say "Started $TUNNEL_LABEL; waiting for a connection to Cloudflare"
+  wait_tunnel_ready || die "see $TUNNEL_LOG"
+  say "Tunnel up: $(tunnel_ready)"
+}
+
+cmd_tunnel_uninstall() {
+  tunnel_paths
+  if tunnel_loaded; then launchctl bootout "$DOMAIN/$TUNNEL_LABEL"; fi
+  rm -f "$TUNNEL_PLIST" "$TUNNEL_TOKEN_FILE"
+  say "Removed $TUNNEL_LABEL and its token"
+}
+
+cmd_tunnel() {
+  case "${1:-}" in
+    install) cmd_tunnel_install ;;
+    uninstall) cmd_tunnel_uninstall ;;
+    restart)
+      tunnel_paths
+      tunnel_loaded || die "$TUNNEL_LABEL is not loaded (watchtalk-service tunnel install)"
+      launchctl kickstart -k "$DOMAIN/$TUNNEL_LABEL"
+      wait_tunnel_ready || die "see $TUNNEL_LOG"
+      ;;
+    logs) tunnel_paths; tail -f "$TUNNEL_LOG" ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+tunnel_status() {
+  if [[ ! -f "$TUNNEL_PLIST" ]]; then echo "tunnel:    not installed ($TUNNEL_LABEL)"; return; fi
+  if ! tunnel_loaded; then echo "tunnel:    not loaded ($TUNNEL_LABEL)"; return; fi
+  echo "tunnel:    loaded ($TUNNEL_LABEL); ready: $(tunnel_ready || echo "no connection to Cloudflare")"
+}
+
+# MARK: - Commands
+
+cmd_install() {
+  load_paths
+  command -v uv >/dev/null || die "uv is required (https://docs.astral.sh/uv/)"
+  lock
+  local what
+  case "${1:-}" in
+    --ref) [[ -n "${2:-}" ]] || die "usage: install --ref <git ref>"; stage_ref "$2"; what="$2" ;;
+    --pr) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "usage: install --pr <number>"; stage_ref "pr:$2"; what="pull request $2" ;;
+    "")
+      ! git -C "$HERE" rev-parse 2>/dev/null || die "give a version, --ref or --pr (watchtalk-service help)"
+      SOURCE="$HERE"; what="the release in $HERE"
+      ;;
+    [0-9]*) stage_release "$1"; what="release $1" ;;
+    *) die "unknown install source $1 (watchtalk-service help)" ;;
+  esac
+  check_release "$SOURCE"
+  [[ "$(cd "$SOURCE" && pwd)" != "$(cd "$APP" && pwd)" ]] || die "that is the installed copy itself"
+  switch_to "$SOURCE" "$what"
+}
+
+cmd_rollback() {
+  load_paths
+  [[ -d "$PREVIOUS" ]] || die "no previous copy in $PREVIOUS"
+  lock
+  switch_to "$PREVIOUS" "the previous copy"
+}
+
+cmd_status() {
+  load_paths
+  echo "installed: $(copy_about "$APP")  ($APP)"
+  if [[ -d "$PREVIOUS" ]]; then echo "previous:  $(copy_about "$PREVIOUS")"; else echo "previous:  none"; fi
+  echo "python:    $(readlink "$PYTHON")"
+  if loaded; then echo "launchd:   loaded ($LABEL)"; else echo "launchd:   not loaded ($LABEL)"; fi
+  echo "healthz:   $(curl -fsS --max-time 2 "http://127.0.0.1:$PORT/healthz" 2>/dev/null || echo "no answer on port $PORT")"
+  tunnel_status
+}
+
+usage() {
+  cat <<USAGE
+Usage: watchtalk-service <command>
+
+  install X.Y.Z         Download release $TAG_PREFIX<X.Y.Z> (gh) and install it
+  install --ref <ref>   Build a git ref of this checkout (origin/main, a branch, a SHA) and install it
+  install --pr <n>      Build pull request n's head and install it
+  install               Install the unpacked release this script is in
+  rollback              Swap back to the copy before the last install or rollback
+  status                Installed and previous version and commit, launchd, /healthz
+  restart               Restart the server (after editing .env)
+  logs                  Follow the server log
+  tunnel install        Run the Cloudflare Tunnel connector as launch agent $TUNNEL_LABEL;
+                        reads the token from TUNNEL_TOKEN (kept owner-only), or reuses the saved one
+  tunnel restart        Restart the connector and wait for a connection to Cloudflare
+  tunnel logs           Follow the connector's log
+  tunnel uninstall      Stop the connector and remove its launch agent and token
+
+Every install keeps .env, settings.local.json, check-ins.local.json and the .venv with its pinned Python,
+restarts the launch agent $LABEL, and waits for /healthz to report the new
+version and commit; if it does not, the copy before it goes back.
+USAGE
+}
+
+main() {
+  case "${1:-}" in
+    install) shift; cmd_install "$@" ;;
+    rollback) cmd_rollback ;;
+    status) cmd_status ;;
+    restart) load_paths; restart_agent ;;
+    logs) load_paths; tail -f "$(plist_value StandardOutPath)" ;;
+    tunnel) shift; cmd_tunnel "$@" ;;
+    -h | --help | help | "") usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+# The whole script is read before it runs, so installing over it is safe.
+main "$@"

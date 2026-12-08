@@ -1,0 +1,51 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+
+# Signing material and local signing config
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+Config/Signing.local.xcconfig
+
+# Local server address and tokens for the Watch build
+Config/Server.local.xcconfig
+
+# macOS
+.DS_Store
+
+# Server: settings page store and check-in state (hold tokens), release
+# tarballs, and regression suite runs (hold what was said on calls)
+server/settings.local.json
+server/check-ins.local.json
+server/commit.json
+server/out/
+server/evals/runs/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Web app
+node_modules/
+server/web/dist/
+
+# Local environment: provider keys and bearer tokens. Track only .env.example.
+.env
+.env.*
+!.env.example
+
+# Claude Code: keep local settings out, track the repo skills
+.claude/*
+!.claude/skills/
+
+# Playwright MCP
+.playwright-mcp/

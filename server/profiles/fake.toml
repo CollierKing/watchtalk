@@ -1,0 +1,19 @@
+# DEVELOPMENT AND TESTS ONLY. Not a provider: no model, no network, no keys.
+# Silero VAD detects the user's turns; the agent answers each with a 3 s
+# chime. Used by the test suite and `testclient` to exercise the wire
+# protocol, turn handling, and interruption without provider keys.
+kind = "fake"
+system_prompt_file = "prompts/agent.md"
+greeting = false
+# No acknowledgment: tests expect a silent start (SPEC 8.3).
+acknowledgment = false
+max_duration_seconds = 1800
+allow_transcripts = false
+
+# Two stand-in voices: the chime in a low or a high pitch. Exercises voice
+# choice and in-call voice changes (SPEC 6.5) without a TTS.
+default_voice = "low"
+voices = [
+  { id = "low", name = "Low chime" },
+  { id = "high", name = "High chime" },
+]

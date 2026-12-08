@@ -1,0 +1,58 @@
+[project]
+name = "watchtalk-server"
+version = "0.6.0"
+description = "WatchTalk Pipecat voice agent server (wire protocol v1)"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "pipecat-ai[websocket,openai,ollama,kokoro,whisper]==1.17.0",
+    # `local` profile speech-to-text runs on Apple Silicon (MLX). Pipecat's
+    # whisper module also imports faster-whisper, hence the `whisper` extra.
+    "pipecat-ai[mlx-whisper]==1.17.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "fastapi",
+    "uvicorn[standard]",
+    "langchain==1.5.2",
+    "langchain-ollama==1.1.0",
+    "mlflow-tracing==3.18.0",
+    # Sound-alike matching of todo words that speech-to-text misheard.
+    "jellyfish==1.3.0",
+    # Google Sheets for the chore tools, with the owner's usual auth:
+    # the service account from AWS Secrets Manager, delegated to the owner.
+    "fusetools[gsuite,aws]==1.0.2",
+    # Resamples WAVs for `watchtalk-testclient`; Pipecat stopped depending on it in 1.16.
+    "soxr==1.0.0",
+]
+
+[project.scripts]
+watchtalk-server = "watchtalk_server.app:main"
+watchtalk-testclient = "watchtalk_server.testclient:main"
+watchtalk-latency = "watchtalk_server.latency:main"
+watchtalk-benchmark = "watchtalk_server.benchmark:main"
+watchtalk-eval = "watchtalk_server.evals:main"
+watchtalk-import-sessions = "watchtalk_server.import_sessions:main"
+watchtalk-ring = "watchtalk_server.ring:main"
+watchtalk-stamp = "watchtalk_server.commit:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff>=0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# A test still running after 2 minutes prints every thread's stack, so a hang shows where.
+faulthandler_timeout = 120
+
+[tool.ruff.lint]
+# The rules the code has been held to; ruff 0.17 widened its defaults. CI runs `ruff check`.
+select = ["E4", "E7", "E9", "F"]

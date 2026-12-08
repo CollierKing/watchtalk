@@ -1,0 +1,21 @@
+// Copy to Server.local.xcconfig (git-ignored) and fill in.
+//
+// `//` starts a comment in an xcconfig, so write the URL's `//` as `/$()/`.
+// The same applies to a token that contains `//`.
+// wss is required; ws is allowed only for localhost in the Simulator.
+//
+// Simulator against a local server:
+//   WATCHTALK_SERVER_URL = ws:/$()/localhost:8000/ws
+
+WATCHTALK_SERVER_URL = wss:/$()/agent.example.com/ws
+WATCHTALK_SERVER_TOKEN = replace-with-a-token-from-the-server-env
+
+// Cloudflare Tunnel route (optional): its URL, with the same token above, and
+// the Access service token (Cloudflare Zero Trust > Access > Service Auth):
+//   wss:/$()/<tunnel hostname>/ws
+//   <service token Client ID>
+//   <service token Client Secret>
+// Set both or neither.
+WATCHTALK_TUNNEL_URL =
+WATCHTALK_ACCESS_CLIENT_ID =
+WATCHTALK_ACCESS_CLIENT_SECRET =

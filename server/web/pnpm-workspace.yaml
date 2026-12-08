@@ -1,0 +1,3 @@
+# Standalone package; not part of a repository-wide workspace.
+allowBuilds:
+  esbuild: false

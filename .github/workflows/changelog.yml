@@ -1,0 +1,39 @@
+# Pull requests that change what a scope ships add a line under its
+# ## [Unreleased]; the label no-changelog skips the check. Docs and tests need
+# none (scripts/release.py, `owner`). See "Releases" in README.md.
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-script:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release script tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+  changelog:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Unreleased entries for changed scopes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/release.py check-changelog --base "$BASE" --head "$HEAD"

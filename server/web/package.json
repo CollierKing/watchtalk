@@ -1,0 +1,38 @@
+{
+  "name": "watchtalk-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WatchTalk web app: call quality, benchmark and settings. Built by Vite; served by the Python server.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@11.2.2",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src test vite.config.ts",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "@cloudflare/kumo": "2.9.2",
+    "@phosphor-icons/react": "2.1.10",
+    "@tailwindcss/vite": "4.3.3",
+    "@tanstack/react-query": "5.105.0",
+    "@types/node": "22.20.5",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.1.2",
+    "echarts": "6.1.0",
+    "oxlint": "1.92.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-router": "8.5.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}

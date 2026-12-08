@@ -1,0 +1,84 @@
+# Tags a release when a merge to main raises a scope's version, then runs that
+# scope's publish job. Nobody tags by hand. See "Releases" in README.md.
+#
+#   [merge raises version + changelog section] -> scripts/release.py pending -> git tag <scope>/vX.Y.Z
+#     -> server.yml | testflight.yml (with that tag)
+#
+# A tag pushed with the workflow token starts no other workflow, so the publish
+# jobs are called here. "Run workflow" with a scope tags and publishes that
+# scope's current version when it has no tag yet.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/pyproject.toml"
+      - "Config/Base.xcconfig"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Scope whose current version to tag and publish
+        type: choice
+        options: [server, watchos]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      server: ${{ steps.tag.outputs.server }}
+      watchos: ${{ steps.tag.outputs.watchos }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag what this push releases
+        id: tag
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$SCOPE" ]; then
+            pending="$(python3 scripts/release.py pending --scope "$SCOPE" --after "$GITHUB_SHA" --json)"
+          else
+            pending="$(python3 scripts/release.py pending --before "$BEFORE" --after "$GITHUB_SHA" --json)"
+          fi
+          echo "To release: $pending"
+          for row in $(jq -c '.[]' <<<"$pending"); do
+            scope="$(jq -r .scope <<<"$row")"
+            tag="$(jq -r .tag <<<"$row")"
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+            echo "$scope=$tag" >> "$GITHUB_OUTPUT"
+            echo "- \`$tag\` at ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  server:
+    needs: tag
+    if: needs.tag.outputs.server != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/server.yml
+    with:
+      tag: ${{ needs.tag.outputs.server }}
+
+  watchos:
+    needs: tag
+    if: needs.tag.outputs.watchos != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/testflight.yml
+    with:
+      tag: ${{ needs.tag.outputs.watchos }}
+    secrets: inherit

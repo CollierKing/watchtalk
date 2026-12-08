@@ -1,0 +1,44 @@
+// MARK: - Shared project settings
+// Target-independent settings for every configuration. Values here are
+// inherited by all targets unless a target overrides them.
+
+WATCHOS_DEPLOYMENT_TARGET = 26.0
+// Only the WatchTalkContainer target, which carries the watch app to App
+// Store Connect, builds for iOS.
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES
+
+// MARK: - Version
+// Every target ships the same version. scripts/release.py raises
+// MARKETING_VERSION; uploads set the build number to the commit count
+// (scripts/testflight-upload.sh), so CURRENT_PROJECT_VERSION is only the
+// build number of local builds.
+
+MARKETING_VERSION = 0.4.0
+CURRENT_PROJECT_VERSION = 24
+CODE_SIGN_STYLE = Automatic
+
+// MARK: - Signing defaults
+// Simulator builds need no team. Device builds need a team and a unique
+// bundle ID prefix, set in the git-ignored Signing.local.xcconfig.
+
+WATCHTALK_BUNDLE_ID_PREFIX = com.example
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"
+
+// MARK: - Development server
+// Optional servers to pre-fill the app's settings (SPEC §10.2), copied into
+// Info.plist: the Tailscale URL, the bearer token, and for the Cloudflare
+// Tunnel route its URL and the Access service token. Set them in the
+// git-ignored Server.local.xcconfig. A build without them carries no secrets.
+
+WATCHTALK_SERVER_URL =
+WATCHTALK_SERVER_TOKEN =
+WATCHTALK_ACCESS_CLIENT_ID =
+WATCHTALK_ACCESS_CLIENT_SECRET =
+WATCHTALK_TUNNEL_URL =
+
+#include? "Server.local.xcconfig"

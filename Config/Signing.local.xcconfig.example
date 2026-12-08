@@ -1,0 +1,6 @@
+// Copy to Signing.local.xcconfig (git-ignored) and fill in.
+// Do not set the team in Xcode's Signing & Capabilities pane; that writes it
+// into the tracked project file.
+
+DEVELOPMENT_TEAM = ABCDE12345
+WATCHTALK_BUNDLE_ID_PREFIX = com.yourdomain

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>WatchTalk sends your voice to your agent server during a call.</string>
+	<key>NSSiriUsageDescription</key>
+	<string>Siri can start a conversation with your agent.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+	</array>
+	<key>WatchTalkAccessClientID</key>
+	<string>$(WATCHTALK_ACCESS_CLIENT_ID)</string>
+	<key>WatchTalkTunnelURL</key>
+	<string>$(WATCHTALK_TUNNEL_URL)</string>
+	<key>WatchTalkAccessClientSecret</key>
+	<string>$(WATCHTALK_ACCESS_CLIENT_SECRET)</string>
+	<key>WatchTalkServerToken</key>
+	<string>$(WATCHTALK_SERVER_TOKEN)</string>
+	<key>WatchTalkServerURL</key>
+	<string>$(WATCHTALK_SERVER_URL)</string>
+</dict>
+</plist>

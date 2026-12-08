@@ -1,0 +1,144 @@
+# WatchTalk server: checks on pull requests that change it; on a release, the same
+# checks, then the tarball and a GitHub Release. See "Releases" in README.md.
+#
+#   [PR] -> check (read-only token) -> pack
+#   [release.yml call | pushed tag server/vX.Y.Z] -> check -> pack -> publish (write token) -> GitHub Release
+#
+# Only the publish job, which runs on a release tag and never on a pull
+# request, gets contents: write; pull-request code never holds a write token.
+#
+# Linux, not macOS: MLX Whisper installs only on Apple Silicon, and no test needs it.
+name: WatchTalk server
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/server.yml"
+  push:
+    tags:
+      - "server/v*"
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, already pushed
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Empty on a pull request: check and pack only.
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: watchtalk-server-${{ inputs.tag || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          # The web app titles releases with the commit log (vite.config.ts).
+          fetch-depth: 0
+
+      - name: Tag matches the version, and its notes
+        if: env.TAG != ''
+        working-directory: .
+        run: |
+          version="$(python3 scripts/release.py version server)"
+          if [ "$TAG" != "server/v$version" ]; then
+            echo "::error::tag $TAG does not match version $version"
+            exit 1
+          fi
+          python3 scripts/release.py notes server "$version" > /dev/null
+
+      # setup-uv publishes no major tags after v7, so the release is pinned.
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          working-directory: server
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      # About 4 minutes; a hung test fails the step instead of the 30-minute job.
+      - run: uv run pytest -q
+        timeout-minutes: 10
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: server/web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: server/web/pnpm-lock.yaml
+
+      - name: pnpm check and build
+        working-directory: server/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm build
+
+      - name: Pack
+        run: release/pack.sh "$RUNNER_TEMP/out"
+
+      - name: Keep the release files
+        if: env.TAG != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-release
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: check
+    if: needs.check.result == 'success' && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Version and notes
+        run: |
+          version="$(python3 scripts/release.py version server)"
+          if [ "$TAG" != "server/v$version" ]; then
+            echo "::error::tag $TAG does not match version $version"
+            exit 1
+          fi
+          python3 scripts/release.py notes server "$version" > "$RUNNER_TEMP/notes.md"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: server-release
+          path: ${{ runner.temp }}/out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" "$RUNNER_TEMP"/out/* \
+            --verify-tag \
+            --title "WatchTalk server $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            $prerelease

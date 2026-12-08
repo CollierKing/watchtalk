@@ -1,0 +1,729 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2D6A9E1F4B7C3A5E8F1D0B27 /* WatchTalkWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2D6A9E1F4B7C3A5E8F1D0B22 /* WatchTalkWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7F3C1B9D2E4A6C8B0D5E3A47 /* WatchTalkIntents.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7F3C1B9D2E4A6C8B0D5E3A42 /* WatchTalkIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C30E5B9D2F4B6A8C1E3D07 /* WatchTalk.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 793298B54D116B2159C2F079 /* WatchTalk.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5991F8AC1E2AFF55AD4504BB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1333B5AB5F5344DFC33E5CD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 097B7328548C005B88BC5018;
+			remoteInfo = WatchTalk;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B28 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1333B5AB5F5344DFC33E5CD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2D6A9E1F4B7C3A5E8F1D0B21;
+			remoteInfo = WatchTalkWidgets;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A48 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1333B5AB5F5344DFC33E5CD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7F3C1B9D2E4A6C8B0D5E3A41;
+			remoteInfo = WatchTalkIntents;
+		};
+		A7C30E5B9D2F4B6A8C1E3D08 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1333B5AB5F5344DFC33E5CD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 097B7328548C005B88BC5018;
+			remoteInfo = WatchTalk;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B4E8D2A61C3F5A7E9B0C1D52 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2D6A9E1F4B7C3A5E8F1D0B27 /* WatchTalkWidgets.appex in Embed Foundation Extensions */,
+				7F3C1B9D2E4A6C8B0D5E3A47 /* WatchTalkIntents.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C30E5B9D2F4B6A8C1E3D06 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A7C30E5B9D2F4B6A8C1E3D07 /* WatchTalk.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		793298B54D116B2159C2F079 /* WatchTalk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchTalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E471C9C9D9F24550150B987 /* WatchTalkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WatchTalkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E0E2E2471B3A8C8ACBB96FD7 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		5CAA8D39E0B3A8EC1AF2EDFE /* Signing.local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Signing.local.xcconfig.example; sourceTree = "<group>"; };
+		6EB571F107E5CA79B4109914 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2D6A9E1F4B7C3A5E8F1D0B22 /* WatchTalkWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchTalkWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7F3C1B9D2E4A6C8B0D5E3A42 /* WatchTalkIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchTalkIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2D6A9E1F4B7C3A5E8F1D0B2D /* WatchTalkWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "WatchTalkWidgets-Info.plist"; sourceTree = "<group>"; };
+		7F3C1B9D2E4A6C8B0D5E3A4D /* WatchTalkIntents-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "WatchTalkIntents-Info.plist"; sourceTree = "<group>"; };
+		C9A1E5B37D2F4A6E8B0C1D61 /* WatchTalk.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WatchTalk.entitlements; sourceTree = "<group>"; };
+		A7C30E5B9D2F4B6A8C1E3D05 /* WatchTalkContainer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchTalkContainer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		3B19F8952AC154015B9DBC0C /* WatchTalk */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchTalk;
+			sourceTree = "<group>";
+		};
+		6B21BFB8DDAD02ABDCE59101 /* WatchTalkTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchTalkTests;
+			sourceTree = "<group>";
+		};
+		B4E8D2A61C3F5A7E9B0C1D51 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		2D6A9E1F4B7C3A5E8F1D0B23 /* WatchTalkWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchTalkWidgets;
+			sourceTree = "<group>";
+		};
+		7F3C1B9D2E4A6C8B0D5E3A43 /* WatchTalkIntents */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchTalkIntents;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D0EBBFD9FAF6F25CE4B800D0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E4435894FC61B2EF38ADD0FE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B25 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A45 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		642535113B45B728C5C8EEC9 = {
+			isa = PBXGroup;
+			children = (
+				25567BA84CB572E464C67169 /* Config */,
+				B4E8D2A61C3F5A7E9B0C1D51 /* Shared */,
+				3B19F8952AC154015B9DBC0C /* WatchTalk */,
+				7F3C1B9D2E4A6C8B0D5E3A43 /* WatchTalkIntents */,
+				6B21BFB8DDAD02ABDCE59101 /* WatchTalkTests */,
+				2D6A9E1F4B7C3A5E8F1D0B23 /* WatchTalkWidgets */,
+				80C4D76562581F6D7BC476CC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		25567BA84CB572E464C67169 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				E0E2E2471B3A8C8ACBB96FD7 /* Base.xcconfig */,
+				5CAA8D39E0B3A8EC1AF2EDFE /* Signing.local.xcconfig.example */,
+				6EB571F107E5CA79B4109914 /* Info.plist */,
+				C9A1E5B37D2F4A6E8B0C1D61 /* WatchTalk.entitlements */,
+				7F3C1B9D2E4A6C8B0D5E3A4D /* WatchTalkIntents-Info.plist */,
+				2D6A9E1F4B7C3A5E8F1D0B2D /* WatchTalkWidgets-Info.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		80C4D76562581F6D7BC476CC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				793298B54D116B2159C2F079 /* WatchTalk.app */,
+				A7C30E5B9D2F4B6A8C1E3D05 /* WatchTalkContainer.app */,
+				7E471C9C9D9F24550150B987 /* WatchTalkTests.xctest */,
+				7F3C1B9D2E4A6C8B0D5E3A42 /* WatchTalkIntents.appex */,
+				2D6A9E1F4B7C3A5E8F1D0B22 /* WatchTalkWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		097B7328548C005B88BC5018 /* WatchTalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 58AA4282E3D1EE7F23619D0D /* Build configuration list for PBXNativeTarget "WatchTalk" */;
+			buildPhases = (
+				016EF7CB7F6CEB98B1716A9E /* Sources */,
+				D0EBBFD9FAF6F25CE4B800D0 /* Frameworks */,
+				0ADF49F2E8C4AA771C601E4A /* Resources */,
+				B4E8D2A61C3F5A7E9B0C1D52 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7F3C1B9D2E4A6C8B0D5E3A49 /* PBXTargetDependency */,
+				2D6A9E1F4B7C3A5E8F1D0B29 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B4E8D2A61C3F5A7E9B0C1D51 /* Shared */,
+				3B19F8952AC154015B9DBC0C /* WatchTalk */,
+			);
+			name = WatchTalk;
+			packageProductDependencies = (
+			);
+			productName = WatchTalk;
+			productReference = 793298B54D116B2159C2F079 /* WatchTalk.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C46B854CD8C46EE48875509A /* WatchTalkTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8EA40B96AB3016EFF1B281B /* Build configuration list for PBXNativeTarget "WatchTalkTests" */;
+			buildPhases = (
+				C5EA8B8E3F65FC6DF3AE0CF7 /* Sources */,
+				E4435894FC61B2EF38ADD0FE /* Frameworks */,
+				6AE1BBCA62B0659189621080 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DF1D4A0A6FCD9F6A9E387E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6B21BFB8DDAD02ABDCE59101 /* WatchTalkTests */,
+			);
+			name = WatchTalkTests;
+			packageProductDependencies = (
+			);
+			productName = WatchTalkTests;
+			productReference = 7E471C9C9D9F24550150B987 /* WatchTalkTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		2D6A9E1F4B7C3A5E8F1D0B21 /* WatchTalkWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2D6A9E1F4B7C3A5E8F1D0B2C /* Build configuration list for PBXNativeTarget "WatchTalkWidgets" */;
+			buildPhases = (
+				2D6A9E1F4B7C3A5E8F1D0B24 /* Sources */,
+				2D6A9E1F4B7C3A5E8F1D0B25 /* Frameworks */,
+				2D6A9E1F4B7C3A5E8F1D0B26 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B4E8D2A61C3F5A7E9B0C1D51 /* Shared */,
+				2D6A9E1F4B7C3A5E8F1D0B23 /* WatchTalkWidgets */,
+			);
+			name = WatchTalkWidgets;
+			packageProductDependencies = (
+			);
+			productName = WatchTalkWidgets;
+			productReference = 2D6A9E1F4B7C3A5E8F1D0B22 /* WatchTalkWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7F3C1B9D2E4A6C8B0D5E3A41 /* WatchTalkIntents */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7F3C1B9D2E4A6C8B0D5E3A4C /* Build configuration list for PBXNativeTarget "WatchTalkIntents" */;
+			buildPhases = (
+				7F3C1B9D2E4A6C8B0D5E3A44 /* Sources */,
+				7F3C1B9D2E4A6C8B0D5E3A45 /* Frameworks */,
+				7F3C1B9D2E4A6C8B0D5E3A46 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B4E8D2A61C3F5A7E9B0C1D51 /* Shared */,
+				7F3C1B9D2E4A6C8B0D5E3A43 /* WatchTalkIntents */,
+			);
+			name = WatchTalkIntents;
+			packageProductDependencies = (
+			);
+			productName = WatchTalkIntents;
+			productReference = 7F3C1B9D2E4A6C8B0D5E3A42 /* WatchTalkIntents.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A7C30E5B9D2F4B6A8C1E3D01 /* WatchTalkContainer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C30E5B9D2F4B6A8C1E3D02 /* Build configuration list for PBXNativeTarget "WatchTalkContainer" */;
+			buildPhases = (
+				A7C30E5B9D2F4B6A8C1E3D06 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A7C30E5B9D2F4B6A8C1E3D09 /* PBXTargetDependency */,
+			);
+			name = WatchTalkContainer;
+			packageProductDependencies = (
+			);
+			productName = WatchTalkContainer;
+			productReference = A7C30E5B9D2F4B6A8C1E3D05 /* WatchTalkContainer.app */;
+			productType = "com.apple.product-type.application.watchapp2-container";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A1333B5AB5F5344DFC33E5CD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					097B7328548C005B88BC5018 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					C46B854CD8C46EE48875509A = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 097B7328548C005B88BC5018;
+					};
+					2D6A9E1F4B7C3A5E8F1D0B21 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					7F3C1B9D2E4A6C8B0D5E3A41 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A7C30E5B9D2F4B6A8C1E3D01 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+				};
+			};
+			buildConfigurationList = FA823DAAA5D019B6EB449F22 /* Build configuration list for PBXProject "WatchTalk" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 642535113B45B728C5C8EEC9;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 80C4D76562581F6D7BC476CC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				097B7328548C005B88BC5018 /* WatchTalk */,
+				C46B854CD8C46EE48875509A /* WatchTalkTests */,
+				2D6A9E1F4B7C3A5E8F1D0B21 /* WatchTalkWidgets */,
+				7F3C1B9D2E4A6C8B0D5E3A41 /* WatchTalkIntents */,
+				A7C30E5B9D2F4B6A8C1E3D01 /* WatchTalkContainer */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0ADF49F2E8C4AA771C601E4A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6AE1BBCA62B0659189621080 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B26 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A46 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		016EF7CB7F6CEB98B1716A9E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C5EA8B8E3F65FC6DF3AE0CF7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B24 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A44 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0DF1D4A0A6FCD9F6A9E387E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 097B7328548C005B88BC5018 /* WatchTalk */;
+			targetProxy = 5991F8AC1E2AFF55AD4504BB /* PBXContainerItemProxy */;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B29 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2D6A9E1F4B7C3A5E8F1D0B21 /* WatchTalkWidgets */;
+			targetProxy = 2D6A9E1F4B7C3A5E8F1D0B28 /* PBXContainerItemProxy */;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A49 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7F3C1B9D2E4A6C8B0D5E3A41 /* WatchTalkIntents */;
+			targetProxy = 7F3C1B9D2E4A6C8B0D5E3A48 /* PBXContainerItemProxy */;
+		};
+		A7C30E5B9D2F4B6A8C1E3D09 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 097B7328548C005B88BC5018 /* WatchTalk */;
+			targetProxy = A7C30E5B9D2F4B6A8C1E3D08 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		786698D668F919B4F9E2D322 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E0E2E2471B3A8C8ACBB96FD7 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = watchos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		DE0D6EFCB60EA73B4F70A7C5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E0E2E2471B3A8C8ACBB96FD7 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = watchos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		71E88F065BB0CF821E508D2F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/WatchTalk.entitlements;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		3C7AEC4819CEB81EA9F19F78 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/WatchTalk.entitlements;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		F7E104A6CDA24A59AD12FCCF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WatchTalk.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WatchTalk";
+			};
+			name = Debug;
+		};
+		97C2DB07971348B949CA0AF2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WatchTalk.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WatchTalk";
+			};
+			name = Release;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B2A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchTalkWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B2B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchTalkWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A4A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchTalkIntents-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp.intents";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A4B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/WatchTalkIntents-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk.watchkitapp.intents";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		A7C30E5B9D2F4B6A8C1E3D03 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSSiriUsageDescription = "Siri can start a conversation with your agent.";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A7C30E5B9D2F4B6A8C1E3D04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchTalk;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSSiriUsageDescription = "Siri can start a conversation with your agent.";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WATCHTALK_BUNDLE_ID_PREFIX).watchtalk";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FA823DAAA5D019B6EB449F22 /* Build configuration list for PBXProject "WatchTalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				786698D668F919B4F9E2D322 /* Debug */,
+				DE0D6EFCB60EA73B4F70A7C5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		58AA4282E3D1EE7F23619D0D /* Build configuration list for PBXNativeTarget "WatchTalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				71E88F065BB0CF821E508D2F /* Debug */,
+				3C7AEC4819CEB81EA9F19F78 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B8EA40B96AB3016EFF1B281B /* Build configuration list for PBXNativeTarget "WatchTalkTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7E104A6CDA24A59AD12FCCF /* Debug */,
+				97C2DB07971348B949CA0AF2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2D6A9E1F4B7C3A5E8F1D0B2C /* Build configuration list for PBXNativeTarget "WatchTalkWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2D6A9E1F4B7C3A5E8F1D0B2A /* Debug */,
+				2D6A9E1F4B7C3A5E8F1D0B2B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7F3C1B9D2E4A6C8B0D5E3A4C /* Build configuration list for PBXNativeTarget "WatchTalkIntents" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7F3C1B9D2E4A6C8B0D5E3A4A /* Debug */,
+				7F3C1B9D2E4A6C8B0D5E3A4B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C30E5B9D2F4B6A8C1E3D02 /* Build configuration list for PBXNativeTarget "WatchTalkContainer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C30E5B9D2F4B6A8C1E3D03 /* Debug */,
+				A7C30E5B9D2F4B6A8C1E3D04 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A1333B5AB5F5344DFC33E5CD /* Project object */;
+}

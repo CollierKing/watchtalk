@@ -1,0 +1,82 @@
+# Self-hosted pipeline, no provider keys: Watch audio -> MLX Whisper STT ->
+# Ollama agent -> Kokoro TTS -> Watch audio, all on this Mac (Apple Silicon).
+# Silero VAD and Smart Turn (bundled with Pipecat) detect turns and barge-in.
+# Setup: README "Local profile".
+kind = "pipeline"
+system_prompt_file = "prompts/agent.md"
+greeting = false
+# Speak the settings page's acknowledgment ("Hail, my lord") as soon as a call
+# connects, prepared ahead of time with this profile's TTS (SPEC 8.3).
+acknowledgment = true
+max_duration_seconds = 1800
+allow_transcripts = false
+
+# Voices the Watch can choose from (SPEC 8.3): Kokoro's English voices
+# (af/am: American female/male, bf/bm: British). An id is Kokoro's voice
+# name; the Watch shows only `name`. `default_voice` is used when the Watch
+# names none, or one not listed here.
+default_voice = "af_heart"
+voices = [
+  { id = "af_heart", name = "Heart (US)" },
+  { id = "af_alloy", name = "Alloy (US)" },
+  { id = "af_aoede", name = "Aoede (US)" },
+  { id = "af_bella", name = "Bella (US)" },
+  { id = "af_jessica", name = "Jessica (US)" },
+  { id = "af_kore", name = "Kore (US)" },
+  { id = "af_nicole", name = "Nicole (US)" },
+  { id = "af_nova", name = "Nova (US)" },
+  { id = "af_river", name = "River (US)" },
+  { id = "af_sarah", name = "Sarah (US)" },
+  { id = "af_sky", name = "Sky (US)" },
+  { id = "am_adam", name = "Adam (US)" },
+  { id = "am_echo", name = "Echo (US)" },
+  { id = "am_eric", name = "Eric (US)" },
+  { id = "am_fenrir", name = "Fenrir (US)" },
+  { id = "am_liam", name = "Liam (US)" },
+  { id = "am_michael", name = "Michael (US)" },
+  { id = "am_onyx", name = "Onyx (US)" },
+  { id = "am_puck", name = "Puck (US)" },
+  { id = "am_santa", name = "Santa (US)" },
+  { id = "bf_alice", name = "Alice (UK)" },
+  { id = "bf_emma", name = "Emma (UK)" },
+  { id = "bf_isabella", name = "Isabella (UK)" },
+  { id = "bf_lily", name = "Lily (UK)" },
+  { id = "bm_daniel", name = "Daniel (UK)" },
+  { id = "bm_fable", name = "Fable (UK)" },
+  { id = "bm_george", name = "George (UK)" },
+  { id = "bm_lewis", name = "Lewis (UK)" },
+]
+
+[stt]
+service = "whisper-mlx"
+[stt.settings]
+model = "mlx-community/whisper-large-v3-turbo"
+
+# The agent (SPEC 8.5): a LangChain agent on Ollama that can call the tools
+# listed here. For the plain LLM without tools, use `service = "ollama"`
+# with `[llm.settings]` as in Pipecat's OLLamaLLMService.
+[llm]
+service = "ollama-agent"
+tools = ["log_meal", "list_meals", "delete_meal", "move_meal", "meal_summary", "log_workout", "list_workouts", "delete_workout", "workout_summary", "add_todo", "complete_todo", "list_todos", "weather", "wikipedia", "log_chore", "change_chore", "chore_status", "check_domains"]
+tool_timeout_seconds = 10
+# Model calls per turn: each tool round is one more call.
+max_model_calls = 4
+# A turn with no answer text 1500 ms after it started says a short line
+# ("On it.") so the caller knows it is working; 0 turns it off.
+tool_cue_after_ms = 1500
+# ChatOllama arguments, on Ollama's native API (not `/v1`): no thinking pass
+# before the reply (it would delay the first spoken word), at most 512
+# tokens, and keep the model loaded so no turn waits for it to load.
+# `ollama stop <model>` frees its memory.
+[llm.params]
+base_url = "http://127.0.0.1:11434"
+model = "qwen3.6:35b-mlx"
+num_predict = 512
+reasoning = false
+keep_alive = -1
+
+[tts]
+service = "kokoro"
+# Kokoro returns audio only once a whole piece of text is synthesized, so a
+# reply's opening is cut at clauses, not only at sentences (SPEC 8.5).
+opening_clauses = true
