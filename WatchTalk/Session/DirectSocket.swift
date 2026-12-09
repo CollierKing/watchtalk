@@ -30,7 +30,7 @@ final class DirectSocket: AgentSocketing {
         // The largest message protocol v1 allows (SPEC §6.3).
         webSocket.maximumMessageSize = WireProtocol.maxTextByteCount
         webSocket.setAdditionalHeaders((request.allHTTPHeaderFields ?? [:]).map { (name: $0.key, value: $0.value) })
-        let parameters: NWParameters = url.scheme == "wss" ? .tls : .tcp
+        let parameters: NWParameters = url.scheme?.lowercased() == "wss" ? .tls : .tcp
         parameters.defaultProtocolStack.applicationProtocols.insert(webSocket, at: 0)
         parameters.prohibitedInterfaceTypes = [.other]
         parameters.preferNoProxies = true

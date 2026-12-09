@@ -377,7 +377,7 @@ def settings_view(store: ToolSettingsStore, acknowledgments: "Acknowledgments | 
 
 
 def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
-    """The submitted settings. An empty token field keeps the saved token."""
+    """The submitted settings. An empty token field keeps the saved token, but only for the saved URL."""
     if not isinstance(form, dict):
         raise SettingsError("Settings must be a JSON object.")
 
@@ -393,9 +393,12 @@ def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
     acknowledgment_on = form.get("acknowledgment_on", store.current.acknowledgment_on)
     if not isinstance(acknowledgment_on, bool):
         raise SettingsError("acknowledgment_on must be true or false.")
-    token = None if form.get("clear_healthsync_token") is True else (
-        one("healthsync_token") or store.current.healthsync_token
-    )
+    token = None if form.get("clear_healthsync_token") is True else one("healthsync_token")
+    if token is None and form.get("clear_healthsync_token") is not True and store.current.healthsync_token:
+        # The saved token goes only to the URL it was entered for: a new URL needs it typed again.
+        if one("healthsync_url") != store.current.healthsync_url:
+            raise SettingsError("Enter the HealthSync token again for the new URL, or remove it.")
+        token = store.current.healthsync_token
     return store.check(
         ToolSettings(
             notes_file=notes_file(one("notes_file") or ""),

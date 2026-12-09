@@ -17,6 +17,7 @@ the page shows between them and the model never sees.
 """
 
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -186,6 +187,15 @@ class Thread:
 # MARK: - ChatStore
 
 
+def _make_private(path: Path):
+    """Creates the database owner-only, like the other stores, and narrows an older file and its WAL and
+    shared-memory files. SQLite gives new WAL and shared-memory files the database's mode."""
+    os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+    for name in (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm")):
+        if name.exists():
+            os.chmod(name, 0o600)
+
+
 class ChatStore:
     """The threads in one SQLite file. The file is opened, and made, on first use, so a server that never
     chats or calls has none."""
@@ -200,6 +210,7 @@ class ChatStore:
         """The connection; callers hold `_lock`."""
         if self._connection is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            _make_private(self.path)
             db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA journal_mode=WAL")

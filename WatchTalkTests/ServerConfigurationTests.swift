@@ -27,6 +27,13 @@ struct ServerConfigurationTests {
         #expect(configuration.token == "secret-token")
     }
 
+    @Test(arguments: ["WSS://agent.example.com/ws", "Wss://agent.example.com/ws", "WS://localhost:8000/ws"])
+    func lowercasesTheScheme(_ url: String) throws {
+        let configuration = try load(url: url).get()
+        #expect(configuration.url.scheme == url.prefix(while: { $0 != ":" }).lowercased())
+        #expect(configuration.upgradeRequest().url?.scheme == configuration.url.scheme)
+    }
+
     @Test(arguments: [
         "ws://agent.example.com/ws",
         "https://agent.example.com/ws",

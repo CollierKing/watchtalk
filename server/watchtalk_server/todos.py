@@ -56,6 +56,8 @@ from watchtalk_server.toolkit import AgentContext, ToolInputError, ToolUnavailab
 # A todo file larger than this is not a todo file; the tools refuse it.
 MAX_FILE_BYTES = 1024 * 1024
 MAX_TODO_LENGTH = 200
+# Rounds of `plain_text` a new todo gets; markup still left after them loses its angle brackets.
+MARKUP_PASSES = 4
 # Trace links kept per line, newest last.
 KEEP_TRACES = 3
 # How often an edit is redone when the file changed between reading and writing.
@@ -133,9 +135,21 @@ def plain_text(body: str) -> str:
 
 
 def todo_text(raw: str) -> str:
-    """The text for a new item: one line, without a checkbox the model may have added."""
+    """The text for a new item: one line, without a checkbox the model may have added, and as plain text.
+
+    The model may have copied links, images or HTML from a tool's result; the
+    owner's Markdown app would render them, and load a remote image. Entities
+    can hide markup until they are decoded, so this repeats until nothing changes.
+    """
     text = " ".join(raw.split())
     text = re.sub(r"^(?:[-*+][ \t]*)?(?:\[[ xX]?\][ \t]*)?", "", text).strip()
+    for _ in range(MARKUP_PASSES):
+        cleaned = plain_text(text)
+        if cleaned == text:
+            break
+        text = cleaned
+    else:
+        text = re.sub(r"[<>]", "", text)
     if not text:
         raise ToolInputError("The todo text is empty; say what the todo is.")
     if len(text) > MAX_TODO_LENGTH:

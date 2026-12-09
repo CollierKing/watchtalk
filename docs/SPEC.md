@@ -1506,6 +1506,12 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
 9. A tool raises `ToolUnavailableError` when a service it needs is not set
    up or not answering (`unavailable`); its text, which says what failed,
    goes to the model so it can tell the caller, and the call goes on.
+10. Text that people other than the owner can write (a Wikipedia article,
+    a chore sheet the owner may share) can read like an instruction. Once
+    `wikipedia` or `chore_status` returns in a turn, a tool that changes
+    something is refused for the rest of that turn (`input_error`): the
+    model says what it would change, and the user confirms in their next
+    turn.
 
 | Tool | Does |
 | --- | --- |
@@ -1518,7 +1524,7 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
 | `list_workouts(day_offset)` | Workouts on one day, with their exercises and times |
 | `delete_workout(workout_id)` | Marks a workout deleted ("scratch that") |
 | `workout_summary(period, days?, exercises?)` | Workouts, minutes, sets and reps over a period, optionally for some exercises |
-| `add_todo(text, under?)` | Adds `- [ ] text` to the owner's todo file under the heading or item it belongs to, else at the top |
+| `add_todo(text, under?)` | Adds `- [ ] text` to the owner's todo file under the heading or item it belongs to, else at the top; the text is stored plain, without links, images or HTML |
 | `complete_todo(task, done=true, whole_item=false)` | Checks off the matching item (with `whole_item`, its open sub-items too), or marks it not done |
 | `list_todos(section?)` | Open items in the todo file, or under one heading or item |
 | `weather(days, place?)` | Forecast for today, the next 3 days, both, or one of those days |
@@ -2009,7 +2015,9 @@ Rules:
    `.md` file the server can read and write (owner decision, 2026-11-22).
    It is stored resolved, so a symlink is followed once, when it is saved.
 6. The HealthSync token is never sent to the browser; an empty field keeps
-   the saved one. Logs name the fields that changed, never their values.
+   the saved one, but only while the URL is unchanged: a new URL needs the
+   token entered again, so a saved token never goes to a new address. Logs
+   name the fields that changed, never their values.
 7. At startup, a saved value that no longer passes its check (for example a
    file since removed) is ignored with a warning naming the field.
 8. Layout: on windows wider than 900 px a contents list on the left

