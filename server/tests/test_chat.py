@@ -564,6 +564,10 @@ def test_chat_is_behind_the_web_app_check(tmp_path):
     assert client.post(
         "/api/dashboard/chat/messages", json={"text": "hi"}, headers={"sec-fetch-site": "cross-site"}
     ).status_code == 403
+    # A browser without Sec-Fetch-Site still names its origin.
+    assert client.post(
+        "/api/dashboard/chat/messages", json={"text": "hi"}, headers={"origin": "https://evil.test"}
+    ).status_code == 403
     assert client.get("/chat").status_code == 503  # the page, without a build
     assert client.get("/chat/12").status_code == 503
     assert client.get("/chat/12", headers={"cf-connecting-ip": "1.2.3.4"}).status_code == 404

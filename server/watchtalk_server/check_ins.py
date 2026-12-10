@@ -205,10 +205,11 @@ class RulesError(ValueError):
 def parse_rules(data: object, new_id: Callable[[], str] = lambda: uuid.uuid4().hex[:8]) -> CheckInRules:
     """The calls from the page's JSON or the saved file; raises `RulesError` for the first bad value.
 
-    A call without an `id` is new and gets one. The older fixed two-rule file is read as its two calls.
+    A call without an `id` is new and gets one. The older fixed two-rule file is read as its two calls,
+    which get the same checks as any other.
     """
     if isinstance(data, dict) and "calls" not in data and "meals" in data and "workouts" in data:
-        return migrate(data)
+        return parse_rules(json.loads(json.dumps(migrate(data).as_dict())), new_id)
     if not isinstance(data, dict) or not isinstance(data.get("calls"), list):
         raise RulesError("Scheduled calls must be an object with a list of calls.")
     if len(data["calls"]) > MAX_CALLS:
@@ -466,7 +467,9 @@ async def chore_due(settings: ToolSettings, name: str, day: date) -> str | None:
     """The due chore's name: `name`'s when it is due by its cadence, else the most overdue chore; None for none.
 
     Never logged counts as due. A named chore not on the sheet, or one without a cadence, is a
-    `ToolInputError` the page shows.
+    `ToolInputError` the page shows. The name goes into the ring's reason and voicemail, so without a
+    `name` a chore whose name is not one printable line of at most `MAX_CHORE_LENGTH` characters is
+    never picked: the sheet may be shared with others.
     """
     from watchtalk_server import chores
 
@@ -479,7 +482,9 @@ async def chore_due(settings: ToolSettings, name: str, day: date) -> str | None:
             raise ToolInputError(f"{chore.name} has no cadence on the sheet, so it is never due.")
         candidates = [chore]
     else:
-        candidates = [c for c in sheet.chores if c.cadence]
+        candidates = [
+            c for c in sheet.chores if c.cadence and len(c.name) <= chores.MAX_CHORE_LENGTH and c.name.isprintable()
+        ]
     late: list[tuple[int, str]] = []
     for chore in candidates:
         last = sheet.last(chore.name)

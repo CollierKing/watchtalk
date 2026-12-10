@@ -132,25 +132,41 @@ class ToolObserver(Protocol):
 
 
 # Tools whose results carry text that people other than the owner can write: an
-# article anyone can edit, a sheet the owner may share. Text there can read like
-# an instruction, so once one returns, a tool that changes something waits for
-# the user to ask for it in a later turn.
-OUTSIDE_TEXT_TOOLS = frozenset({"wikipedia", "chore_status"})
+# article anyone can edit, a sheet the owner may share, a place name from the
+# geocoder. Text there can read like an instruction, so once one returns, with
+# a result or an error, a tool that changes something waits for the user to ask
+# for it in a later turn. The reading ones are never refused themselves.
+OUTSIDE_TEXT_READS = frozenset({"wikipedia", "chore_status", "weather"})
+OUTSIDE_TEXT_TOOLS = OUTSIDE_TEXT_READS | {"log_chore", "change_chore"}
 OUTSIDE_TEXT_REFUSAL = (
     "Not done: this turn read outside text ({tools}), so changes wait for the user. Tell the user what you would "
     "change and ask them to say so."
 )
+# A turn that no words of the user started: a call's opening line, whose context
+# can hold a check-in's text or a voicemail, or a turn whose speech was not heard.
+UNASKED_REFUSAL = (
+    "Not done: the user has not asked for anything yet in this turn, so changes wait for them. Tell the user what "
+    "you would change and ask them to say so."
+)
 
 
 def outside_text_read(messages: list[BaseMessage]) -> list[str]:
-    """The outside-text tools that returned a result since the user last spoke."""
+    """The outside-text tools that returned, with a result or an error, since the user last spoke."""
     names: set[str] = set()
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
             break
-        if isinstance(message, ToolMessage) and message.name in OUTSIDE_TEXT_TOOLS and message.status != "error":
+        if isinstance(message, ToolMessage) and message.name in OUTSIDE_TEXT_TOOLS:
             names.add(message.name)
     return sorted(names)
+
+
+def asked_by_user(messages: list[BaseMessage]) -> bool:
+    """Whether the turn answers the user's words: the newest message that is not the agent's own is theirs."""
+    for message in reversed(messages):
+        if not isinstance(message, (AIMessage, ToolMessage)):
+            return isinstance(message, HumanMessage)
+    return False
 
 
 class ToolGuard(AgentMiddleware):
@@ -174,8 +190,9 @@ class ToolGuard(AgentMiddleware):
     `default_hint` follows a successful result of a tool without its own
     reply hint. `observer` hears every call with its arguments and its result
     as the tool gave it, without the hint (chat). With `read_only` set, a tool
-    outside it is refused (`input_error`) once an outside-text tool has
-    returned in the same turn (`OUTSIDE_TEXT_TOOLS`).
+    outside it is refused (`input_error`) in a turn that the user's words did
+    not start (an opening line), and once an outside-text tool has returned in
+    the same turn (`OUTSIDE_TEXT_TOOLS`).
     """
 
     def __init__(
@@ -211,9 +228,12 @@ class ToolGuard(AgentMiddleware):
         started = time.monotonic()
         text = ""
         try:
-            if self._read_only is not None and known and name not in self._read_only | OUTSIDE_TEXT_TOOLS:
+            if self._read_only is not None and known and name not in self._read_only | OUTSIDE_TEXT_READS:
                 state = request.state if isinstance(request.state, dict) else {}
-                if read := outside_text_read(state.get("messages", [])):
+                messages = state.get("messages", [])
+                if not asked_by_user(messages):
+                    raise ToolInputError(UNASKED_REFUSAL)
+                if read := outside_text_read(messages):
                     raise ToolInputError(OUTSIDE_TEXT_REFUSAL.format(tools=", ".join(read)))
             result = await asyncio.wait_for(handler(request), self._timeout)
             outcome = "ok"

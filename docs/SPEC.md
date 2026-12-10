@@ -961,9 +961,11 @@ bearer and Access headers. The server rings it through APNs.
   builds `"production"`.
 - **Store.** The server keeps up to 8 tokens, newest first, in a JSON file
   outside the repository (`WATCHTALK_PUSH_STORE`, default
-  `~/.local/state/watchtalk/push-devices.json`, mode 0600). A token APNs
+  `~/.local/state/watchtalk/push-devices.json`, mode 0600), each with a
+  short SHA-256 of the bearer token that registered it. A token APNs
   reports as `BadDeviceToken`, `Unregistered`, `DeviceTokenNotForTopic`, or
-  `410` is removed.
+  `410` is removed, and at start the server removes each token whose bearer
+  is no longer in `WATCHTALK_TOKENS`.
 - **Push.** HTTP/2 `POST https://api[.sandbox].push.apple.com/3/device/<token>`
   with `apns-push-type: voip`, `apns-topic: <watch app bundle ID>.voip`,
   `apns-priority: 10`, `apns-expiration: 0` (a late ring is worse than
@@ -1507,11 +1509,15 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
    up or not answering (`unavailable`); its text, which says what failed,
    goes to the model so it can tell the caller, and the call goes on.
 10. Text that people other than the owner can write (a Wikipedia article,
-    a chore sheet the owner may share) can read like an instruction. Once
-    `wikipedia` or `chore_status` returns in a turn, a tool that changes
-    something is refused for the rest of that turn (`input_error`): the
-    model says what it would change, and the user confirms in their next
-    turn.
+    a chore sheet the owner may share, a geocoder's place name) can read
+    like an instruction. Once `wikipedia`, `chore_status`, `weather`,
+    `log_chore` or `change_chore` returns in a turn, with a result or an
+    error, a tool that changes something is refused for the rest of that
+    turn (`input_error`): the model says what it would change, and the user
+    confirms in their next turn. A turn that the user's words did not start
+    (a call's opening line, or speech that was not heard) changes nothing
+    either. A check-in that rings about the most overdue chore names only a
+    chore whose name is one printable line of at most 100 characters.
 
 | Tool | Does |
 | --- | --- |
@@ -2000,7 +2006,8 @@ Rules:
    every request it forwards, and those get 404.
 2. Other websites cannot use it through the owner's browser. A request whose
    `Host` is not loopback or a `*.ts.net` name gets 421 (DNS rebinding). A
-   write sent from another site (`Sec-Fetch-Site: cross-site` or `same-site`)
+   write sent from another site (`Sec-Fetch-Site: cross-site` or `same-site`,
+   or, without that header, an `Origin` whose host is not the request's)
    gets 403, and settings are accepted as JSON only. Rules 1 and 2 cover every
    path of the web app (section 8.9).
 3. Settings are stored in `settings.local.json` next to `.env`

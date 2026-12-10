@@ -205,10 +205,10 @@ struct VoicemailNotificationTests {
         #expect(VoicemailNotification.choice(action: "play", category: "other", userInfo: info) == .none)
     }
 
-    @Test func bothActionsOpenTheApp() {
+    @Test func bothActionsOpenTheAppOnceUnlocked() {
         let actions = VoicemailNotification.notificationCategory.actions
         #expect(actions.map(\.identifier) == ["play", "call_back"])
-        #expect(actions.allSatisfy { $0.options.contains(.foreground) })
+        #expect(actions.allSatisfy { $0.options.contains([.foreground, .authenticationRequired]) })
     }
 }
 

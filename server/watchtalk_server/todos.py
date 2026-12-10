@@ -79,6 +79,7 @@ MD_LINK = re.compile(r"!?\[([^\]]*)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)")
 HTML_LINK = re.compile(r"<a\b[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
 TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 EMPHASIS = re.compile(r"~~|\*\*|__|`")
+LINK_SYNTAX = re.compile(r"!\[|\]\s*\(")
 
 # Link blocks: ours (every anchor labelled vN with a "watchtalk …" title), and
 # any blocks of links only at the end of a line (Herdr Queue's `or1`).
@@ -150,6 +151,9 @@ def todo_text(raw: str) -> str:
         text = cleaned
     else:
         text = re.sub(r"[<>]", "", text)
+    # What `MD_LINK` does not match (nested brackets, other titles) still never
+    # forms a link or an image: no `![`, and a space between `]` and `(`.
+    text = LINK_SYNTAX.sub(lambda m: "[" if m.group() == "![" else "] (", text)
     if not text:
         raise ToolInputError("The todo text is empty; say what the todo is.")
     if len(text) > MAX_TODO_LENGTH:
