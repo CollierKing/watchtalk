@@ -20,6 +20,7 @@ Device tokens and the signing key are never logged.
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -151,11 +152,20 @@ class ProviderToken:
 
 @dataclass
 class Device:
-    """One registered Watch: its VoIP token and which APNs environment issued it."""
+    """One registered Watch: its push token, which APNs environment issued it, and whose bearer token sent it.
+
+    `owner` is `owner_id` of that bearer token; empty for a registration from before it was kept.
+    """
 
     token: str
     environment: str
     registered_at: float = field(default_factory=time.time)
+    owner: str = ""
+
+
+def owner_id(bearer: str) -> str:
+    """A bearer token's id in the device stores: its SHA-256, shortened, so the file never holds the token."""
+    return hashlib.sha256(bearer.encode()).hexdigest()[:16]
 
 
 class DeviceStore:
@@ -170,14 +180,24 @@ class DeviceStore:
     def devices(self) -> list[Device]:
         return sorted(self._devices.values(), key=lambda d: d.registered_at, reverse=True)
 
-    def register(self, token: str, environment: str) -> None:
-        self._devices[token] = Device(token, environment)
+    def register(self, token: str, environment: str, owner: str = "") -> None:
+        self._devices[token] = Device(token, environment, owner=owner)
         for stale in self.devices[MAX_DEVICES:]:
             del self._devices[stale.token]
         self._save()
 
     def remove(self, token: str) -> None:
         if self._devices.pop(token, None) is not None:
+            self._save()
+
+    def keep_owners(self, owners: set[str]) -> None:
+        """Drops each device that a bearer token no longer in `owners` registered: removing a Watch's token
+        stops its rings and voicemail alerts. A device registered before owners were kept stays until it
+        registers again."""
+        revoked = [d.token for d in self._devices.values() if d.owner and d.owner not in owners]
+        for token in revoked:
+            del self._devices[token]
+        if revoked:
             self._save()
 
     def _load(self):
@@ -190,7 +210,9 @@ class DeviceStore:
             return
         for entry in entries if isinstance(entries, list) else []:
             try:
-                device = Device(entry["token"], entry["environment"], float(entry["registered_at"]))
+                device = Device(
+                    entry["token"], entry["environment"], float(entry["registered_at"]), str(entry.get("owner", ""))
+                )
             except (KeyError, TypeError, ValueError):
                 continue
             if valid_token(device.token) and device.environment in ENVIRONMENTS:

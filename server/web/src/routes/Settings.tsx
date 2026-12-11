@@ -268,6 +268,14 @@ function SettingsView({ data }: { data: SettingsData }) {
               autoComplete="new-password"
               disabled={form.clear_healthsync_token}
               placeholder={data.healthsync_token_set ? "Leave empty to keep the saved token" : "Not set"}
+              error={
+                data.healthsync_token_set &&
+                !form.clear_healthsync_token &&
+                !form.healthsync_token.trim() &&
+                form.healthsync_url.trim() !== (data.healthsync_url ?? "")
+                  ? "Enter the token again for the new URL."
+                  : undefined
+              }
             />
             {data.healthsync_token_set ? (
               <Checkbox

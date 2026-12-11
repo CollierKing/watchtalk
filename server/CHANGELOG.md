@@ -12,6 +12,27 @@ model pulled into Ollama says so.
 
 ## [Unreleased]
 
+### Security
+
+- A check-in that rings about the most overdue chore skips a chore whose name
+  is longer than 100 characters or not printable.
+- New todos are written as plain text: links, images and HTML copied from a
+  tool's result are removed, so the notes app cannot load a remote image.
+- The chat and call history database (`chat.sqlite3` and its WAL files) is
+  owner-only (0600), like the other stores. An existing file is narrowed when
+  the server next opens it.
+- Removing a Watch's bearer token from `WATCHTALK_TOKENS` also removes its
+  push registrations at the next start, so it gets no more rings or voicemail
+  alerts. A Watch registered before this version is covered once it
+  registers again (each launch).
+- Scheduled calls sent in the old two-rule format get the same checks as any
+  other.
+- A write to the web app from a browser that sends no `Sec-Fetch-Site` is
+  refused when its `Origin` is another site.
+- The release workflow pins its actions to commit SHAs.
+- Changing the HealthSync URL in Settings needs the token entered again, so a
+  saved token is never sent to a new address.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

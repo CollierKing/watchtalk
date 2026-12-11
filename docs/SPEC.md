@@ -961,9 +961,11 @@ bearer and Access headers. The server rings it through APNs.
   builds `"production"`.
 - **Store.** The server keeps up to 8 tokens, newest first, in a JSON file
   outside the repository (`WATCHTALK_PUSH_STORE`, default
-  `~/.local/state/watchtalk/push-devices.json`, mode 0600). A token APNs
+  `~/.local/state/watchtalk/push-devices.json`, mode 0600), each with a
+  short SHA-256 of the bearer token that registered it. A token APNs
   reports as `BadDeviceToken`, `Unregistered`, `DeviceTokenNotForTopic`, or
-  `410` is removed.
+  `410` is removed, and at start the server removes each token whose bearer
+  is no longer in `WATCHTALK_TOKENS`.
 - **Push.** HTTP/2 `POST https://api[.sandbox].push.apple.com/3/device/<token>`
   with `apns-push-type: voip`, `apns-topic: <watch app bundle ID>.voip`,
   `apns-priority: 10`, `apns-expiration: 0` (a late ring is worse than
@@ -1506,6 +1508,12 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
 9. A tool raises `ToolUnavailableError` when a service it needs is not set
    up or not answering (`unavailable`); its text, which says what failed,
    goes to the model so it can tell the caller, and the call goes on.
+10. A check-in that rings about the most overdue chore names only a chore
+    whose name is one printable line of at most 100 characters. Text that
+    others can write (a Wikipedia article, a shared chore sheet, a place
+    name) reaches the model and can read like an instruction; the agent's
+    write tools are not refused after it (owner decision, 2026-12-10:
+    `THREAT-MODEL.md`, N2).
 
 | Tool | Does |
 | --- | --- |
@@ -1518,7 +1526,7 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
 | `list_workouts(day_offset)` | Workouts on one day, with their exercises and times |
 | `delete_workout(workout_id)` | Marks a workout deleted ("scratch that") |
 | `workout_summary(period, days?, exercises?)` | Workouts, minutes, sets and reps over a period, optionally for some exercises |
-| `add_todo(text, under?)` | Adds `- [ ] text` to the owner's todo file under the heading or item it belongs to, else at the top |
+| `add_todo(text, under?)` | Adds `- [ ] text` to the owner's todo file under the heading or item it belongs to, else at the top; the text is stored plain, without links, images or HTML |
 | `complete_todo(task, done=true, whole_item=false)` | Checks off the matching item (with `whole_item`, its open sub-items too), or marks it not done |
 | `list_todos(section?)` | Open items in the todo file, or under one heading or item |
 | `weather(days, place?)` | Forecast for today, the next 3 days, both, or one of those days |
@@ -1994,7 +2002,8 @@ Rules:
    every request it forwards, and those get 404.
 2. Other websites cannot use it through the owner's browser. A request whose
    `Host` is not loopback or a `*.ts.net` name gets 421 (DNS rebinding). A
-   write sent from another site (`Sec-Fetch-Site: cross-site` or `same-site`)
+   write sent from another site (`Sec-Fetch-Site: cross-site` or `same-site`,
+   or, without that header, an `Origin` whose host is not the request's)
    gets 403, and settings are accepted as JSON only. Rules 1 and 2 cover every
    path of the web app (section 8.9).
 3. Settings are stored in `settings.local.json` next to `.env`
@@ -2009,7 +2018,9 @@ Rules:
    `.md` file the server can read and write (owner decision, 2026-11-22).
    It is stored resolved, so a symlink is followed once, when it is saved.
 6. The HealthSync token is never sent to the browser; an empty field keeps
-   the saved one. Logs name the fields that changed, never their values.
+   the saved one, but only while the URL is unchanged: a new URL needs the
+   token entered again, so a saved token never goes to a new address. Logs
+   name the fields that changed, never their values.
 7. At startup, a saved value that no longer passes its check (for example a
    file since removed) is ignored with a warning naming the field.
 8. Layout: on windows wider than 900 px a contents list on the left

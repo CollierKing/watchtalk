@@ -68,7 +68,16 @@ struct ServerConfiguration: Equatable, Sendable, CustomStringConvertible, Custom
         case let (clientID?, clientSecret?): access = AccessServiceToken(clientID: clientID, clientSecret: clientSecret)
         default: return .failure(.incompleteAccessToken)
         }
-        return .success(ServerConfiguration(url: url, token: token, access: access))
+        return .success(ServerConfiguration(url: lowercasingScheme(url), token: token, access: access))
+    }
+
+    /// `url` with its scheme lowercased. `isAllowed` accepts `WSS://`, and the
+    /// direct leg picks TLS by comparing the scheme, so every later use must
+    /// see `wss`.
+    private static func lowercasingScheme(_ url: URL) -> URL {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.scheme = components.scheme?.lowercased()
+        return components.url ?? url
     }
 
     /// A trimmed, non-empty string value, else `nil`.

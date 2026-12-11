@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from loguru import logger
 
 from watchtalk_server.acknowledgment import Acknowledgments, NoAcknowledgment
-from watchtalk_server.auth import FailureLimiter, authorized, client_key
+from watchtalk_server.auth import FailureLimiter, authorized, bearer_token, client_key
 from watchtalk_server.check_ins import DEFAULT_STATE as CHECK_IN_STATE
 from watchtalk_server.check_ins import RULES_NAME, CheckIns, CheckInState, RulesError, RulesStore
 from watchtalk_server.call_quality import RunReader
@@ -38,7 +38,9 @@ from watchtalk_server.openings import RING_SECONDS, Openings, ring_key, voicemai
 from watchtalk_server.pipelines import Opening, call_timing, cue_lines
 from watchtalk_server.recordings import DEFAULT_ROOT as RECORDINGS_ROOT
 from watchtalk_server.recordings import Recordings
-from watchtalk_server.push import DEFAULT_STORE, ENVIRONMENTS, DeviceStore, PendingRing, Ringer, valid_token
+from watchtalk_server.push import (
+    DEFAULT_STORE, ENVIRONMENTS, DeviceStore, PendingRing, Ringer, owner_id, valid_token,
+)
 from watchtalk_server.samples import SampleUnavailable, VoiceSamples, wav
 from watchtalk_server.session import WireSession
 from watchtalk_server.session_runs import SessionRuns, server_tags
@@ -73,6 +75,10 @@ def create_app(
     if ringer is None:
         ringer = Ringer(settings.apns, DeviceStore(settings.push_store or DEFAULT_STORE))
     app.state.ringer = ringer
+    # A Watch whose bearer token was removed gets no more rings or voicemail alerts.
+    owners = {owner_id(t) for t in settings.tokens}
+    ringer.store.keep_owners(owners)
+    ringer.alerts.keep_owners(owners)
     # Section 6.14: a missed ring with a reason leaves a voicemail.
     if voicemails is None:
         voicemails = Voicemails(settings.profile, VoicemailStore(settings.voicemail_store or VOICEMAIL_STORE), ringer)
@@ -305,7 +311,7 @@ def create_app(
         environment = body.get("environment") if isinstance(body, dict) else None
         if not valid_token(token) or environment not in ENVIRONMENTS:
             return JSONResponse({"error": "invalid_registration"}, status_code=400)
-        ringer.store.register(token, environment)
+        ringer.store.register(token, environment, owner_id(bearer_token(request.headers.get("authorization")) or ""))
         logger.info(f"VoIP push token registered ({environment})")
         return Response(status_code=204)
 
@@ -321,7 +327,7 @@ def create_app(
         environment = body.get("environment") if isinstance(body, dict) else None
         if not valid_token(token) or environment not in ENVIRONMENTS:
             return JSONResponse({"error": "invalid_registration"}, status_code=400)
-        ringer.alerts.register(token, environment)
+        ringer.alerts.register(token, environment, owner_id(bearer_token(request.headers.get("authorization")) or ""))
         logger.info(f"Alert push token registered ({environment})")
         return Response(status_code=204)
 

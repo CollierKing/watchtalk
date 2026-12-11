@@ -12,6 +12,13 @@ version it needs.
 
 ## [Unreleased]
 
+### Security
+
+- A server URL saved with an upper-case scheme (`WSS://`) is lowercased, so
+  the direct Wi-Fi or cellular connection always uses TLS.
+- Play and Call back on a voicemail notification ask for the passcode first
+  when the Watch is locked.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

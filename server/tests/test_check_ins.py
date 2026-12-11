@@ -146,6 +146,18 @@ def test_the_two_rules_of_252_are_migrated():
     assert meals.caller == "{meal} check-in" and workouts.caller == "Workout check-in"
 
 
+
+def test_the_two_rules_of_252_get_the_same_checks():
+    old = {
+        "meals": {
+            "enabled": True, "weekdays": [0], "prompt": "P", "voicemail": "V",
+            "windows": [{"meal": "lunch", "start": "noon", "end": "13:00"}],
+        },
+        "workouts": {"enabled": True, "weekdays": [5], "check_time": "19:30", "days": 5, "prompt": "P", "voicemail": "V"},
+    }  # fmt: skip
+    with pytest.raises(RulesError):
+        parse_rules(old)
+
 def test_a_new_call_gets_an_id_and_sorted_times():
     rules = parse_rules(with_calls(call_data(id=None, times=["21:00", "09:00"])), new_id=lambda: "abc123")
     assert rules.calls[0].id == "abc123" and rules.calls[0].times == ("09:00", "21:00")

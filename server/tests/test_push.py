@@ -29,6 +29,7 @@ from watchtalk_server.push import (
     ProviderToken,
     Ringer,
     load_apns_settings,
+    owner_id,
 )
 
 from .conftest import free_port, recv_json, start_message
@@ -145,6 +146,17 @@ def test_device_store_persists_privately(tmp_path):
     assert [(d.token, d.environment) for d in devices] == [(DEVICE, "production")]
 
 
+
+def test_a_removed_bearer_token_drops_its_devices(tmp_path):
+    path = tmp_path / "devices.json"
+    store = DeviceStore(path)
+    store.register(DEVICE, "production", owner_id("kept-token"))
+    store.register("ef" * 32, "production", owner_id("removed-token"))
+    store.register(OTHER_DEVICE, "production")  # registered before owners were kept
+    store.keep_owners({owner_id("kept-token")})
+    assert sorted(d.token for d in DeviceStore(path).devices) == sorted([DEVICE, OTHER_DEVICE])
+    assert "kept-token" not in path.read_text()
+
 def test_device_store_keeps_the_newest_devices(tmp_path):
     store = DeviceStore(tmp_path / "devices.json")
     tokens = [f"{i:02x}" * 32 for i in range(MAX_DEVICES + 2)]
@@ -253,7 +265,9 @@ def test_registration_stores_the_token(apns, tmp_path):
     client, ringer = client_for(apns, tmp_path)
     response = client.put("/push/voip", json={"token": DEVICE, "environment": "development"}, headers=AUTH)
     assert response.status_code == 204
-    assert [(d.token, d.environment) for d in ringer.store.devices] == [(DEVICE, "development")]
+    assert [(d.token, d.environment, d.owner) for d in ringer.store.devices] == [
+        (DEVICE, "development", owner_id(BEARER))
+    ]
 
 
 @pytest.mark.parametrize(

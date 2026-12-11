@@ -38,13 +38,18 @@ enum VoicemailNotification {
     }
 
     /// Play and Call back both open the app: playback needs the foreground,
-    /// and a call needs CallKit.
+    /// and a call needs CallKit. Both need the Watch unlocked: a voicemail
+    /// holds the owner's words, and a call can change their data.
     static var notificationCategory: UNNotificationCategory {
         UNNotificationCategory(
             identifier: category,
             actions: [
-                UNNotificationAction(identifier: playAction, title: "Play", options: [.foreground]),
-                UNNotificationAction(identifier: callBackAction, title: "Call back", options: [.foreground]),
+                UNNotificationAction(
+                    identifier: playAction, title: "Play", options: [.foreground, .authenticationRequired]
+                ),
+                UNNotificationAction(
+                    identifier: callBackAction, title: "Call back", options: [.foreground, .authenticationRequired]
+                ),
             ],
             intentIdentifiers: [],
             options: []

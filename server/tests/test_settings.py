@@ -251,6 +251,17 @@ def test_token_is_never_sent_and_an_empty_field_keeps_it(tmp_path):
     assert store.current.healthsync_token is None
 
 
+def test_a_new_healthsync_url_needs_the_token_again(tmp_path):
+    client, store = make_app(tmp_path)
+    save(client, healthsync_url="http://127.0.0.1:8765", healthsync_token="s3cret-token-value")
+    moved = save(client, healthsync_url="https://elsewhere.example")
+    assert moved.status_code == 400 and "token again" in moved.text
+    assert (store.current.healthsync_url, store.current.healthsync_token) == ("http://127.0.0.1:8765", "s3cret-token-value")
+    save(client, healthsync_url="https://elsewhere.example", healthsync_token="new-token")
+    assert (store.current.healthsync_url, store.current.healthsync_token) == ("https://elsewhere.example", "new-token")
+    assert save(client, healthsync_url="", clear_healthsync_token=True).status_code == 200
+
+
 def test_notes_file_is_any_md_file_and_stored_resolved(tmp_path, todo):
     client, store = make_app(tmp_path)
     link = tmp_path / "link.md"

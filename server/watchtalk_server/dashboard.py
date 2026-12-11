@@ -23,6 +23,7 @@ import re
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -133,11 +134,24 @@ class DashboardAccess:
             return Response(status_code=404)
         if not allowed_host(request.headers.get("host")):
             return Response(status_code=421)
-        if request.method not in ("GET", "HEAD") and request.headers.get("sec-fetch-site") not in (
-            None, "same-origin", "none"
-        ):
+        if request.method not in ("GET", "HEAD") and not same_site_write(request.headers):
             return Response(status_code=403)
         return None
+
+
+def same_site_write(headers) -> bool:
+    """Whether a write comes from the web app itself, or from a client that is not a browser.
+
+    A browser that sends no `Sec-Fetch-Site` still sends `Origin` with a write,
+    so its host must then be the request's own.
+    """
+    site = headers.get("sec-fetch-site")
+    if site is not None:
+        return site in ("same-origin", "none")
+    origin = headers.get("origin")
+    if origin is None:
+        return True
+    return urlsplit(origin).netloc.lower() == (headers.get("host") or "").strip().lower() != ""
 
 
 # MARK: - Routes
@@ -377,7 +391,7 @@ def settings_view(store: ToolSettingsStore, acknowledgments: "Acknowledgments | 
 
 
 def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
-    """The submitted settings. An empty token field keeps the saved token."""
+    """The submitted settings. An empty token field keeps the saved token, but only for the saved URL."""
     if not isinstance(form, dict):
         raise SettingsError("Settings must be a JSON object.")
 
@@ -393,9 +407,12 @@ def from_form(form: object, store: ToolSettingsStore) -> ToolSettings:
     acknowledgment_on = form.get("acknowledgment_on", store.current.acknowledgment_on)
     if not isinstance(acknowledgment_on, bool):
         raise SettingsError("acknowledgment_on must be true or false.")
-    token = None if form.get("clear_healthsync_token") is True else (
-        one("healthsync_token") or store.current.healthsync_token
-    )
+    token = None if form.get("clear_healthsync_token") is True else one("healthsync_token")
+    if token is None and form.get("clear_healthsync_token") is not True and store.current.healthsync_token:
+        # The saved token goes only to the URL it was entered for: a new URL needs it typed again.
+        if one("healthsync_url") != store.current.healthsync_url:
+            raise SettingsError("Enter the HealthSync token again for the new URL, or remove it.")
+        token = store.current.healthsync_token
     return store.check(
         ToolSettings(
             notes_file=notes_file(one("notes_file") or ""),

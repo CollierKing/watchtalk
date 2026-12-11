@@ -104,6 +104,16 @@ def test_messages_go_into_their_thread(tmp_path):
     assert store.thread(99) is None
 
 
+def test_the_database_is_owner_only(tmp_path):
+    path = tmp_path / "chat.sqlite3"
+    path.write_bytes(b"")
+    path.chmod(0o644)  # a database made before the store narrowed its mode
+    store = ChatStore(path)
+    thread_with(store, "one", at=T0)
+    for name in (path, tmp_path / "chat.sqlite3-wal", tmp_path / "chat.sqlite3-shm"):
+        assert name.stat().st_mode & 0o777 == 0o600, name
+
+
 def test_a_summarized_thread_is_due_again_when_it_goes_on(tmp_path):
     store = ChatStore(tmp_path / "chat.sqlite3")
     thread = thread_with(store, "one")
@@ -553,6 +563,10 @@ def test_chat_is_behind_the_web_app_check(tmp_path):
     assert client.get("/api/dashboard/chat", headers={"cf-connecting-ip": "1.2.3.4"}).status_code == 404
     assert client.post(
         "/api/dashboard/chat/messages", json={"text": "hi"}, headers={"sec-fetch-site": "cross-site"}
+    ).status_code == 403
+    # A browser without Sec-Fetch-Site still names its origin.
+    assert client.post(
+        "/api/dashboard/chat/messages", json={"text": "hi"}, headers={"origin": "https://evil.test"}
     ).status_code == 403
     assert client.get("/chat").status_code == 503  # the page, without a build
     assert client.get("/chat/12").status_code == 503
