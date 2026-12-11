@@ -1508,16 +1508,12 @@ agent --args (Pydantic schema)--> tool --structured(model, Schema)--> ToolStrate
 9. A tool raises `ToolUnavailableError` when a service it needs is not set
    up or not answering (`unavailable`); its text, which says what failed,
    goes to the model so it can tell the caller, and the call goes on.
-10. Text that people other than the owner can write (a Wikipedia article,
-    a chore sheet the owner may share, a geocoder's place name) can read
-    like an instruction. Once `wikipedia`, `chore_status`, `weather`,
-    `log_chore` or `change_chore` returns in a turn, with a result or an
-    error, a tool that changes something is refused for the rest of that
-    turn (`input_error`): the model says what it would change, and the user
-    confirms in their next turn. A turn that the user's words did not start
-    (a call's opening line, or speech that was not heard) changes nothing
-    either. A check-in that rings about the most overdue chore names only a
-    chore whose name is one printable line of at most 100 characters.
+10. A check-in that rings about the most overdue chore names only a chore
+    whose name is one printable line of at most 100 characters. Text that
+    others can write (a Wikipedia article, a shared chore sheet, a place
+    name) reaches the model and can read like an instruction; the agent's
+    write tools are not refused after it (owner decision, 2026-12-10:
+    `THREAT-MODEL.md`, N2).
 
 | Tool | Does |
 | --- | --- |

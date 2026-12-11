@@ -131,44 +131,6 @@ class ToolObserver(Protocol):
     async def finished(self, call: dict[str, Any], outcome: str, ms: int, text: str) -> None: ...
 
 
-# Tools whose results carry text that people other than the owner can write: an
-# article anyone can edit, a sheet the owner may share, a place name from the
-# geocoder. Text there can read like an instruction, so once one returns, with
-# a result or an error, a tool that changes something waits for the user to ask
-# for it in a later turn. The reading ones are never refused themselves.
-OUTSIDE_TEXT_READS = frozenset({"wikipedia", "chore_status", "weather"})
-OUTSIDE_TEXT_TOOLS = OUTSIDE_TEXT_READS | {"log_chore", "change_chore"}
-OUTSIDE_TEXT_REFUSAL = (
-    "Not done: this turn read outside text ({tools}), so changes wait for the user. Tell the user what you would "
-    "change and ask them to say so."
-)
-# A turn that no words of the user started: a call's opening line, whose context
-# can hold a check-in's text or a voicemail, or a turn whose speech was not heard.
-UNASKED_REFUSAL = (
-    "Not done: the user has not asked for anything yet in this turn, so changes wait for them. Tell the user what "
-    "you would change and ask them to say so."
-)
-
-
-def outside_text_read(messages: list[BaseMessage]) -> list[str]:
-    """The outside-text tools that returned, with a result or an error, since the user last spoke."""
-    names: set[str] = set()
-    for message in reversed(messages):
-        if isinstance(message, HumanMessage):
-            break
-        if isinstance(message, ToolMessage) and message.name in OUTSIDE_TEXT_TOOLS:
-            names.add(message.name)
-    return sorted(names)
-
-
-def asked_by_user(messages: list[BaseMessage]) -> bool:
-    """Whether the turn answers the user's words: the newest message that is not the agent's own is theirs."""
-    for message in reversed(messages):
-        if not isinstance(message, (AIMessage, ToolMessage)):
-            return isinstance(message, HumanMessage)
-    return False
-
-
 class ToolGuard(AgentMiddleware):
     """Gives every tool call a time limit, turns failures into error results, and reports each call.
 
@@ -189,10 +151,7 @@ class ToolGuard(AgentMiddleware):
     of each call as it begins, so `ToolCue` knows which tools are running.
     `default_hint` follows a successful result of a tool without its own
     reply hint. `observer` hears every call with its arguments and its result
-    as the tool gave it, without the hint (chat). With `read_only` set, a tool
-    outside it is refused (`input_error`) in a turn that the user's words did
-    not start (an opening line), and once an outside-text tool has returned in
-    the same turn (`OUTSIDE_TEXT_TOOLS`).
+    as the tool gave it, without the hint (chat).
     """
 
     def __init__(
@@ -204,10 +163,8 @@ class ToolGuard(AgentMiddleware):
         started: Started | None = None,
         default_hint: str = "",
         observer: ToolObserver | None = None,
-        read_only: set[str] | None = None,
     ):
         super().__init__()
-        self._read_only = read_only
         self._reply_hints = reply_hints or {}
         self._default_hint = default_hint
         self._report = report
@@ -228,13 +185,6 @@ class ToolGuard(AgentMiddleware):
         started = time.monotonic()
         text = ""
         try:
-            if self._read_only is not None and known and name not in self._read_only | OUTSIDE_TEXT_READS:
-                state = request.state if isinstance(request.state, dict) else {}
-                messages = state.get("messages", [])
-                if not asked_by_user(messages):
-                    raise ToolInputError(UNASKED_REFUSAL)
-                if read := outside_text_read(messages):
-                    raise ToolInputError(OUTSIDE_TEXT_REFUSAL.format(tools=", ".join(read)))
             result = await asyncio.wait_for(handler(request), self._timeout)
             outcome = "ok"
             text = result.content if isinstance(getattr(result, "content", None), str) else ""
@@ -591,7 +541,7 @@ def build_agent(
     middleware: list[AgentMiddleware] = [
         ModelCallLimitMiddleware(run_limit=max_model_calls, exit_behavior="end"),
         model_retry(retry_on=may_retry_model),
-        ToolGuard(report, tool_timeout_seconds, names, reply_hints, started, default_hint, observer, read_only_tools),
+        ToolGuard(report, tool_timeout_seconds, names, reply_hints, started, default_hint, observer),
     ]
     if retry_tools := [t.name for t in tools if t.name in read_only_tools]:
         middleware.append(

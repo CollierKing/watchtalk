@@ -14,11 +14,6 @@ model pulled into Ollama says so.
 
 ### Security
 
-- After a tool returns text that others can write (Wikipedia, the chore
-  sheet, the weather's place name), even as an error, tools that change
-  something are refused for the rest of that turn: the agent asks, and the
-  user confirms in their next turn. A call's opening line, which can carry a
-  check-in's or a voicemail's text, changes nothing either.
 - A check-in that rings about the most overdue chore skips a chore whose name
   is longer than 100 characters or not printable.
 - New todos are written as plain text: links, images and HTML copied from a

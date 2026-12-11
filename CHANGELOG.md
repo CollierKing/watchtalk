@@ -16,8 +16,8 @@ version it needs.
 
 - A server URL saved with an upper-case scheme (`WSS://`) is lowercased, so
   the direct Wi-Fi or cellular connection always uses TLS.
-- Siri cannot start a call while the Watch is locked, and Play and Call back
-  on a voicemail notification ask for the passcode first.
+- Play and Call back on a voicemail notification ask for the passcode first
+  when the Watch is locked.
 
 ## [0.4.0] - 2026-12-07
 
