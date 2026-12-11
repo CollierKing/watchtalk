@@ -22,8 +22,8 @@ run yet; the results tables are empty until someone runs them.
 | Tailscale | The Mac running the server and the paired iPhone signed in to the same tailnet, with HTTPS certificates enabled for the tailnet. The Tailscale VPN is on in the iPhone's Tailscale app |
 | Xcode for the Watch's watchOS | watchOS 26.x: Xcode 26.6. watchOS 27: Xcode 27, which needs macOS 26.6 or later |
 | Build | A TestFlight build of the branch under test, uploaded from the Mac ([Install](#install)). Developer Mode on the Watch only for an Xcode run |
-| Signing | `Config/Signing.local.xcconfig` from the example: team ID and a unique bundle ID prefix ([README](../README.md#device-signing)) |
-| Server URL and token | `Config/Server.local.xcconfig` from the example: the tailnet URL from [Endpoint](#endpoint) and one token from the server's `WATCHTALK_TOKENS` ([README](../README.md#server-url-and-token)) |
+| Signing | `Config/Signing.local.xcconfig` from the example: team ID and a unique bundle ID prefix ([SETUP](SETUP.md#4-device-signing)) |
+| Server URL and token | `Config/Server.local.xcconfig` from the example: the tailnet URL from [Endpoint](#endpoint) and one token from the server's `WATCHTALK_TOKENS` ([SETUP](SETUP.md#7-server-url-and-token)) |
 | Server | `server/.env` with `WATCHTALK_PROFILE=local` and Ollama set up ([server README](../server/README.md#local-profile)). Not `fake` for D5 to D9: it answers with a chime |
 | Endpoint | `tailscale serve` in front of the server (SPEC section 9). See [Endpoint](#endpoint) |
 | AirPods | Any AirPods, for D7 |
