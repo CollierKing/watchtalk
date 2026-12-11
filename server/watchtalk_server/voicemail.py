@@ -206,6 +206,7 @@ class VoicemailStore:
         """Adds the voicemail; past `MAX_VOICEMAILS`, the oldest is deleted."""
         with self._lock:
             self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions -- 0o700 is owner-only
             os.chmod(self.root, 0o700)
             if wav:
                 _write_private(self._audio(voicemail.id), wav)

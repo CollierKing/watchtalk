@@ -226,6 +226,7 @@ class ChatStore:
                 db.execute("INSERT INTO threads_fts(threads_fts) VALUES ('rebuild')")
             else:
                 db.executescript(SCHEMA)
+            # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- SCHEMA_VERSION is an int constant
             db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             db.execute("PRAGMA foreign_keys=ON")
             self._connection = db
@@ -311,12 +312,14 @@ class ChatStore:
 
     def thread(self, thread_id: int) -> Thread | None:
         with self._lock:
+            # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- THREAD_SELECT is a constant; values are bound
             row = self._db.execute(f"{THREAD_SELECT} WHERE t.id = ?", (thread_id,)).fetchone()
         return _thread(row) if row is not None else None
 
     def threads(self) -> list[Thread]:
         """Every thread with a message, the most recently active first."""
         with self._lock:
+            # nosemgrep: python.lang.security.audit.formatted-sql-query.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- THREAD_SELECT is a constant
             rows = self._db.execute(
                 f"{THREAD_SELECT} WHERE t.count > 0 ORDER BY t.updated_ms DESC, t.id DESC"
             ).fetchall()
@@ -352,6 +355,7 @@ class ChatStore:
                 ).fetchall()
             else:
                 where, args = ("AND id < ?", (before,)) if before is not None else ("", ())
+                # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- where is one of two literals; values are bound
                 rows = self._db.execute(
                     f"SELECT * FROM messages WHERE thread_id = ? {where} ORDER BY id DESC LIMIT ?",
                     (thread_id, *args, limit),
@@ -498,8 +502,10 @@ class ChatStore:
                 "ms": r["ended_ms"] - r["started_ms"] if r["ended_ms"] else None, "outcome": r["outcome"],
                 "stats": json.loads(r["stats"] or "{}"), "trace": r["trace"], "steps": [],
             }  # fmt: skip
+            # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- marks is only ? placeholders; ids are bound
             for r in self._db.execute(f"SELECT * FROM turns WHERE id IN ({marks})", ids)
         }
+        # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- marks is only ? placeholders; ids are bound
         for r in self._db.execute(f"SELECT * FROM steps WHERE turn_id IN ({marks}) ORDER BY turn_id, seq", ids):
             turns[r["turn_id"]]["steps"].append(
                 Step(

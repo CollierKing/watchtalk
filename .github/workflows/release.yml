@@ -81,4 +81,12 @@ jobs:
     uses: ./.github/workflows/testflight.yml
     with:
       tag: ${{ needs.tag.outputs.watchos }}
-    secrets: inherit
+    # Only the secrets TestFlight signs and uploads with.
+    secrets:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      SIGNING_CERT_P12_BASE64: ${{ secrets.SIGNING_CERT_P12_BASE64 }}
+      SIGNING_CERT_P12_PASSWORD: ${{ secrets.SIGNING_CERT_P12_PASSWORD }}
+      WATCHTALK_BUNDLE_ID_PREFIX: ${{ secrets.WATCHTALK_BUNDLE_ID_PREFIX }}

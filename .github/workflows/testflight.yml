@@ -18,6 +18,21 @@ on:
         description: The release tag, already pushed
         required: true
         type: string
+    secrets:
+      APPLE_TEAM_ID:
+        required: true
+      ASC_ISSUER_ID:
+        required: true
+      ASC_KEY_ID:
+        required: true
+      ASC_KEY_P8:
+        required: true
+      SIGNING_CERT_P12_BASE64:
+        required: true
+      SIGNING_CERT_P12_PASSWORD:
+        required: true
+      WATCHTALK_BUNDLE_ID_PREFIX:
+        required: true
   workflow_dispatch:
 
 permissions:
