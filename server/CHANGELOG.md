@@ -15,6 +15,8 @@ model pulled into Ollama says so.
 ### Changed
 
 - Dependencies: fastapi 0.165.1, langchain-ollama 1.2.0 and soxr 1.2.0.
+- Web app dependencies: React 19.3, React Router 8.5.3, Vite 8.4, Kumo 2.19
+  and TypeScript 7.
 
 ### Security
 
