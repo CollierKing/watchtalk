@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # Workflow updates ship nothing, so they skip the changelog check.
+    labels: [dependencies, github_actions, no-changelog]
     schedule:
       interval: weekly
     cooldown:
