@@ -35,6 +35,7 @@ struct ServerConfigurationTests {
     }
 
     @Test(arguments: [
+        // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- the test checks that ws:// is rejected
         "ws://agent.example.com/ws",
         "https://agent.example.com/ws",
         // `wss://host/ws` written in an xcconfig without `/$()/`: the `//`

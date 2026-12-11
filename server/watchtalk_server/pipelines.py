@@ -93,6 +93,7 @@ def _service_class(section: str, profile: Profile) -> type:
     if target is None:
         raise ConfigError(f"Profile {profile.name}: unknown {section} service {name!r}")
     module, _, attr = target.partition(":")
+    # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import -- module comes from the SERVICES allowlist
     return getattr(importlib.import_module(module), attr)
 
 

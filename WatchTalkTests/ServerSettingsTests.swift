@@ -88,6 +88,7 @@ struct ServerSettingsTests {
     }
 
     @Test(arguments: [
+        // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- the test checks that ws:// is rejected
         (RouteDetails(url: "ws://agent.example.com/ws", token: "t"), ServerConfiguration.LoadError.invalidURL),
         (RouteDetails(url: "wss://agent.example.com/ws"), .missingToken),
         (RouteDetails(token: "t"), .missingURL),

@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None):
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(f"http://{host}:{port}/calls", data=data, method="POST", headers=headers)
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- http:// scheme is fixed; host and port are the server's own settings
         with urllib.request.urlopen(request, timeout=20) as response:
             body = json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as e:
