@@ -12,6 +12,10 @@ model pulled into Ollama says so.
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: fastapi 0.165.1, langchain-ollama 1.2.0 and soxr 1.2.0.
+
 ### Security
 
 - filelock is 4.3.0, which fixes its lock-sharing and lock-recovery
