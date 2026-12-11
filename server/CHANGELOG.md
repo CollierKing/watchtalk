@@ -14,6 +14,8 @@ model pulled into Ollama says so.
 
 ### Security
 
+- filelock is 4.3.0, which fixes its lock-sharing and lock-recovery
+  advisories (a dependency of the model libraries).
 - A check-in that rings about the most overdue chore skips a chore whose name
   is longer than 100 characters or not printable.
 - New todos are written as plain text: links, images and HTML copied from a
