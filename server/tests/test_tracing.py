@@ -234,8 +234,8 @@ def open_traces() -> dict:
 
 
 async def test_turn_cancelled_during_a_model_call_keeps_its_session(captured):
-    # LangChain never ends the model span of a cancelled call; MLflow held
-    # such a trace back and it reached the server without metadata.
+    # A model span left open made MLflow hold the trace back, and it reached
+    # the server without metadata.
     tracer, traces = captured
     await cancelled_turn(traced_service(tracer, [], model_class=BlockingModel))
     assert len(traces) == 1
@@ -243,8 +243,23 @@ async def test_turn_cancelled_during_a_model_call_keeps_its_session(captured):
     meta = trace.info.trace_metadata
     assert (meta[SESSION_KEY], meta[PROFILE_KEY], meta[TURN_KEY]) == ("session-1", "local", "1")
     assert root(trace).attributes[OUTCOME_KEY] == "interrupted" and trace.info.state == "ERROR"
+    # LangChain ends the cancelled call's span itself, with the cancellation as its error.
     model = next(s for s in trace.data.spans if s.name == "BlockingModel")
-    assert model.status.status_code == "ERROR" and model.status.description == "interrupted"
+    assert model.status.status_code == "ERROR"
+    assert [e.attributes["exception.type"] for e in model.events] == ["CancelledError"]
+
+
+async def test_span_left_open_by_a_cancelled_turn_ends_as_interrupted(captured):
+    tracer, traces = captured
+    import mlflow
+
+    with pytest.raises(asyncio.CancelledError):
+        with tracer.session("session-1", "local").turn():
+            mlflow.start_span_no_context("left open", parent_span=mlflow.get_current_active_span())
+            raise asyncio.CancelledError
+    assert len(traces) == 1 and traces[0].info.trace_metadata[SESSION_KEY] == "session-1"
+    span = next(s for s in traces[0].data.spans if s.name == "left open")
+    assert span.status.status_code == "ERROR" and span.status.description == "interrupted"
 
 
 async def test_session_with_cancelled_turns_leaves_no_trace_in_memory(captured):
