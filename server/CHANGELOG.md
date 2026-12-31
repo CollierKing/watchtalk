@@ -14,12 +14,19 @@ model pulled into Ollama says so.
 
 ### Changed
 
-- Dependencies: fastapi 0.165.1, langchain-ollama 1.2.0 and soxr 1.2.0.
+- Dependencies: fastapi 0.167.0, langchain 1.6.0, langchain-ollama 1.2.0,
+  mlflow-tracing 3.18.1, fusetools 1.1.0 and soxr 1.2.0.
+- In a traced turn cut off by barge-in, the model call's span now carries the
+  `CancelledError` instead of the description `interrupted`. The turn's
+  outcome is still `interrupted`.
 - Web app dependencies: React 19.3, React Router 8.5.3, Vite 8.4, Kumo 2.19
   and TypeScript 7.
 
 ### Security
 
+- orjson is gone: it has four advisories (one critical) and no fixed release.
+  The LangChain libraries now use meteorjson 3.13.0, a temporary fork that
+  fixes them and is maintained until 2027-05-31.
 - filelock is 4.3.0, which fixes its lock-sharing and lock-recovery
   advisories (a dependency of the model libraries).
 - A check-in that rings about the most overdue chore skips a chore whose name
